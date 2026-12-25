@@ -4,7 +4,7 @@
 
 	/**
 	 * A choice on the frame's header: outlined, filled when on. [solid] is the "Filters" button's look; [round] shows only
-	 * the icon, its words ([label]) for those who can't see it (a phone's header).
+	 * the icon, its words ([label]) for those who can't see it.
 	 */
 	let {
 		pressed = undefined,
@@ -121,15 +121,5 @@
 		align-items: center;
 		justify-content: center;
 		padding: 0 6px;
-	}
-	@media (max-width: 860px) {
-		.chip:not(.round) {
-			height: 40px;
-		}
-		.chip.small {
-			height: 34px;
-			padding: 0 14px;
-			font-size: 14px;
-		}
 	}
 </style>

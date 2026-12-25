@@ -18,7 +18,7 @@
 <div class="wrap">
 	<Chip round icon="more" {label} onclick={() => (open = !open)} />
 	{#if open}
-		<!-- a touch outside closes it, and does nothing to what is under the finger -->
+		<!-- a click outside closes it, and does nothing to what is under it -->
 		<button class="cover" aria-label="Close" tabindex="-1" onclick={() => (open = false)}></button>
 		<div class="menu" class:anchored={align === 'trigger'} role="menu">
 			{#each items as item (item.label)}
@@ -43,12 +43,10 @@
 	.wrap {
 		position: relative;
 	}
-	/* on the computer, as tall as the chips beside it */
-	@media (min-width: 861px) {
-		.wrap :global(.chip.round) {
-			width: 36px;
-			height: 36px;
-		}
+	/* as tall as the chips beside it */
+	.wrap :global(.chip.round) {
+		width: 36px;
+		height: 36px;
 	}
 	.cover {
 		position: fixed;

@@ -7,7 +7,6 @@
 	import { download, withoutPictures } from '$lib/ui/download';
 	import { noteHref } from '$lib/ui/navigation';
 	import { templateShortcut } from '$lib/logic/notes/templates';
-	import { phone } from '$lib/ui/phone.svelte';
 	import FormatBar from './FormatBar.svelte';
 	import NoteEditor from './NoteEditor.svelte';
 	import NoteTimeline from './NoteTimeline.svelte';
@@ -290,7 +289,7 @@
 	let around = $state.raw<{ left: number; right: number } | null>(null);
 	$effect(() => {
 		const page = pageEl;
-		if (!page || phone.current) {
+		if (!page) {
 			around = null;
 			return;
 		}
@@ -319,14 +318,10 @@
 		};
 	});
 
-	// ---- the timeline of a long note, on the computer ----
+	// ---- the timeline of a long note ----
 	let points = $state.raw<OutlinePoint[]>([]);
 	$effect(() => {
 		const body = s.body;
-		if (phone.current) {
-			points = [];
-			return;
-		}
 		// a moment after the last key (or the note's opening), when the page is at rest
 		let idle = 0;
 		const read = () => void (points = outline(body, null));
@@ -439,7 +434,6 @@
 {:else if s.note && mode}
 	<article
 		class="pane"
-		class:edge={!phone.current}
 		aria-label={s.title || s.note.title}
 	>
 
@@ -623,7 +617,6 @@
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
-		border-radius: 28px;
 		/* the page's grey with the page's text */
 		background: var(--surface);
 		color: var(--text);
@@ -636,19 +629,12 @@
 		--foot: max(112px, calc(100dvh - 156px));
 		display: flex;
 		flex-direction: column;
-		max-width: var(--pane-max, 900px);
-		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
 		--ground: var(--surface);
 		/* the colours of a diagram on it */
 		--diagram-fill: var(--neutral-container);
 		--diagram-accent: var(--main);
 		--md-size: 17px;
 		--md-gap: 10px;
-	}
-	.pane.edge {
-		border-radius: 0;
-		max-width: none;
-		box-shadow: none;
 	}
 	.missing {
 		align-items: center;
@@ -678,7 +664,7 @@
 		top: calc(100% + 8px);
 		z-index: 10;
 		min-width: 230px;
-		max-height: calc(100dvh - 130px - var(--safe-top) - var(--safe-bottom));
+		max-height: calc(100dvh - 130px);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
@@ -849,7 +835,7 @@
 	.meta .edited {
 		margin-top: 0;
 	}
-	.edge .page {
+	.page {
 		--column: 704px;
 	}
 	.foot {
@@ -913,43 +899,5 @@
 		align-items: center;
 		gap: 10px;
 		box-shadow: var(--shadow-float);
-	}
-	@media (max-width: 860px) {
-		.pane {
-			padding: 0 20px;
-			--pad-x: 20px;
-			--foot: max(calc(88px + var(--safe-bottom)), 50dvh);
-			border-radius: 0;
-			max-width: none;
-			box-shadow: none;
-			--md-size: 17px;
-		}
-		.round { width: 40px; height: 40px; }
-
-		.meta {
-			padding: 26px 0 12px;
-		}
-		.foot {
-			left: 16px;
-			right: 16px;
-			bottom: calc(14px + var(--safe-bottom));
-		}
-		.edit {
-			height: 48px;
-			font-size: 16px;
-		}
-		/* over the keyboard: one row, the bar scrolling under a finger */
-		.foot.editing {
-			grid-template: 'shortcuts' auto 'format' auto / minmax(0, 1fr);
-			gap: 8px;
-		}
-		.format {
-			max-width: 100%;
-			justify-self: center;
-		}
-		.edited {
-			font-size: 13px;
-			margin-top: -8px;
-		}
 	}
 </style>

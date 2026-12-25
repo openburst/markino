@@ -237,7 +237,7 @@
 		background: var(--elevated);
 		border-radius: 0 0 28px 28px;
 		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
-		padding: calc(10px + var(--safe-top, 0px)) 18px 18px;
+		padding: 10px 18px 18px;
 		display: flex;
 		flex-direction: column;
 		max-height: calc(100dvh - 16px);

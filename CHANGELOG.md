@@ -12,7 +12,6 @@
   with nothing written, it goes.
 - Markino's icon.
 - A note is saved as a `.md` file, with its project at the top (`project: Recipes` between two `---`).
-- On a phone the bar at the top is the only one: the path, Search and Settings.
 - Backups and notes of Pallino can be imported: a task placed in a note becomes a to-do.
 
 ### Removed
@@ -22,4 +21,5 @@
 - Several spaces, and Home: the space's page has the folders and the recent notes.
 - The space's icon and colour: every colour is the theme's.
 - Atkinson Hyperlegible, among the typefaces of notes.
+- The pages made for a phone, for now: there is one layout, the computer's, that gets narrower with the window.
 - Underlined words: `_text_` is italic, as in Markdown.

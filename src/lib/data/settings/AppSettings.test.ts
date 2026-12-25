@@ -19,7 +19,7 @@ describe('settings', () => {
 	});
 
 	it('reads back what it wrote', () => {
-		const chosen = { theme: 'dark', appTheme: 'dracula', noteFont: 'inter', autoBackup: false, notesLayout: 'list', pullForPath: false } as const;
+		const chosen = { theme: 'dark', appTheme: 'dracula', noteFont: 'inter', autoBackup: false, notesLayout: 'list' } as const;
 		expect(settingsFromRows(settingsToRows(chosen))).toEqual(chosen);
 		expect(settingsFromRows(settingsToRows(DEFAULT_SETTINGS))).toEqual(DEFAULT_SETTINGS);
 	});

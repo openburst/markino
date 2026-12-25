@@ -4,17 +4,13 @@
 	import { page } from '$app/state';
 	import type { Crumb } from './crumbs';
 	import FolderInput from './FolderInput.svelte';
-	import PhonePath from './PhonePath.svelte';
-	import { pullDown } from './pullDown';
-	import type { Space } from '$lib/data/spaces/Space';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import SearchInput from '$lib/ui/search/SearchInput.svelte';
 	import { shell } from '$lib/ui/context';
 	import { ALL, notesHref, type Scope } from '$lib/ui/navigation';
-	import { phone } from '$lib/ui/phone.svelte';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
-	let { scope = ALL, library, title, onback, actions, utility, phoneBar }: {
+	let { scope = ALL, library, title, onback, actions, utility }: {
 		scope?: Scope;
 		library?: 'Archive' | 'Templates';
 		title?: string;
@@ -22,8 +18,6 @@
 		actions?: Snippet;
 		/** A place of the app's, beside the space: "settings", "trash". */
 		utility?: string;
-		/** On a phone, a bar of the page's own in place of the path: a note's (PhoneNoteBar). */
-		phoneBar?: Snippet<[{ folder: Crumb; space: Space | null; label: string }]>;
 	} = $props();
 
 	const { vm } = shell();
@@ -60,29 +54,6 @@
 		if (trail && width && crumbs.length) trail.scrollLeft = trail.scrollWidth;
 	});
 
-	// ---- a phone: the folders are a sheet, the search a page of its own ----
-	let going = $state(false);
-	/** The sheet asked for with the keyboard (a narrow window) has the cursor in its field at once. */
-	let typing = $state(false);
-	/** Loaded once a phone's page is there: a computer never needs it. */
-	let GoToFolderSheet = $state<typeof import('./GoToFolderSheet.svelte').default | null>(null);
-	$effect(() => {
-		if (phone.current) {
-			mode = null;
-			void import('./GoToFolderSheet.svelte').then((m) => (GoToFolderSheet = m.default));
-		} else going = false;
-	});
-	function openFolders() {
-		typing = false;
-		going = true;
-	}
-	/** In the page this bar is over: what a pull down on it opens the folders of; not of a note, which is read and written. */
-	let pathBar = $state<HTMLElement>();
-	$effect(() => {
-		const main = pathBar?.closest<HTMLElement>('.main');
-		if (main && vm.uiState.settings.pullForPath) return pullDown(main, openFolders);
-	});
-
 	async function finish(restoreFocus: boolean) {
 		mode = null;
 		if (restoreFocus) {
@@ -92,12 +63,6 @@
 	}
 
 	function show(next: Mode) {
-		if (phone.current) {
-			if (next === 'search') return void goto('/search');
-			typing = true;
-			going = true;
-			return;
-		}
 		if (!mode) {
 			folderDraft = current;
 			searchDraft = '';
@@ -155,18 +120,9 @@
 
 <svelte:window onkeydown={shortcut} onpointerdown={outside} onfocusin={outside} />
 
-{#if phone.current}
-	{#if phoneBar}
-		{@render phoneBar({ folder: parent!, space, label })}
-	{:else}
-		<!-- the page's title too: Settings has its own -->
-		<PhonePath bind:bar={pathBar} {crumbs} {label} heading={utility !== 'settings'} ongo={openFolders} />
-	{/if}
-	{#if GoToFolderSheet}<GoToFolderSheet open={going} {typing} onclose={() => (going = false)} />{/if}
-{:else}
 <header class="path-bar">
 	<div class="leading">
-		<a href="/notes" class="brand" title={space?.name ?? 'Markino'}><img src="/icons/favicon.svg" alt="" width="27" height="27" />Markino</a>
+		<a href="/notes" class="brand" title={space?.name ?? 'Markino'}><img src="/icons/favicon.svg" alt="" width="27" height="27" /><span>Markino</span></a>
 		{#if onback}
 			<button class="nav-button back" aria-label="Back to notes" title="Back (Esc)" onclick={onback}><Icon name="back" size={19} /></button>
 		{/if}
@@ -217,7 +173,6 @@
 		<a href="/settings" class="nav-button settings" aria-label="Settings" title="Settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}><Icon name="settings" size={18} /></a>
 	</div>
 </header>
-{/if}
 
 <style>
 	.path-bar {
@@ -338,4 +293,9 @@
 		color: var(--text);
 	}
 	.settings[aria-current] { background: var(--chip); color: var(--text); }
+	/* a narrow window: the path keeps the room */
+	@media (max-width: 720px) {
+		.path-bar { gap: 6px; padding-inline: 10px; }
+		.brand span { display: none; }
+	}
 </style>

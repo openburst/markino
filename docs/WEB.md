@@ -32,5 +32,7 @@ folder: `/notes`, `/notes?project=…`, `/notes?loose=1`; a note is `/note/<id>`
 
 ## What was left out
 
+There is no layout for phones for now: the one there was is at the commit `4bca065`.
+
 The tasks, Pallino Cloud and the functions with AI are not in the code any more. They are in the history, at the commit
 Markino starts from (`14012d2`, Pallino's tag `markino-base`).

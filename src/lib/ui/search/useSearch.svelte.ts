@@ -10,7 +10,7 @@ const WAIT_MS = 100;
 const SHOWN = 40;
 
 /**
- * The search of the bar on a computer and of its page on a phone: the notes that answer [query], and the last searches.
+ * The search of the bar at the top: the notes that answer [query], and the last searches.
  * Called as a component starts. [onresults]: other answers are shown; [onleave]: one of them is about to be opened, once
  * it is done.
  */

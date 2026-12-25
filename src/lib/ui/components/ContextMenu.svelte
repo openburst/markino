@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	import { phone } from '$lib/ui/phone.svelte';
 
 	/** One of a row of choices, or of a group's list: [on] for the one that is so now. */
 	export interface MenuOption {
@@ -32,11 +31,10 @@
 
 	/**
 	 * What a right click [e] in a list was on: the element matching [selector] (a row, a card) and where its menu goes.
-	 * null when the browser's own menu is the one, with Shift or on words selected there (to copy them), and on a phone,
-	 * where a long press is a right click: there the menu is opened by longPress (longPress.ts).
+	 * null when the browser's own menu is the one, with Shift or on words selected there (to copy them).
 	 */
 	export function menuTarget(e: MouseEvent, selector: string): { el: HTMLElement; x: number; y: number } | null {
-		if (phone.current || e.shiftKey) return null;
+		if (e.shiftKey) return null;
 		const el = (e.target as Element | null)?.closest<HTMLElement>(selector);
 		if (!el) return null;
 		const words = getSelection();

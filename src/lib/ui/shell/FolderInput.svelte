@@ -5,7 +5,7 @@
 	import { shell } from '$lib/ui/context';
 	import { ALL, noteHref, type Scope } from '$lib/ui/navigation';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { ownFolders, PLACES } from './places';
+	import { ownFolders, PLACES, type Place } from './places';
 
 	let {
 		query = $bindable(),
@@ -26,22 +26,16 @@
 	let notes = $state.raw<NoteHeader[]>([]);
 	$effect(() => app.notes.observeNoteHeaders().subscribe((v) => (notes = v)));
 
-	type PathOption = { path: string; href: string; icon?: string };
-
 	const space = $derived(vm.uiState.space);
 	const own = $derived(ownFolders(space, vm.uiState.projects));
-	const options = $derived<PathOption[]>([
-		...own.map(({ path, href, icon }) => ({ path, href, icon: icon ?? undefined })),
-		// (a search is the bar's other half: Tab)
-		...PLACES.filter((p) => p.name !== 'search').map(({ path, href, icon }) => ({ path, href, icon }))
-	]);
+	const options = $derived<Place[]>([...own, ...PLACES]);
 
 	/** The folders with notes in them, each by its path as it is compared: Loose, then the projects. */
 	const leaves = $derived(own.slice(1).map(({ path }, i) => ({ path, norm: path.slice(2, -1).toLowerCase(), project: vm.uiState.projects[i - 1]?.id ?? null })));
 	const currentLeaf = $derived(scope.project || scope.loose ? leaves.find((l) => l.project === scope.project) : undefined);
 
 	/** The notes of [leaf] with [filter] in their title; of the page's own library, for the folder shown. */
-	function notesIn(leaf: (typeof leaves)[number], filter: string): PathOption[] {
+	function notesIn(leaf: (typeof leaves)[number], filter: string): Place[] {
 		const lib = leaf === currentLeaf ? library : undefined;
 		const projects = new Set(vm.uiState.projects.map((p) => p.id));
 		return notes
@@ -63,7 +57,7 @@
 			.filter(({ path }) => path.toLowerCase().includes(q))
 			.sort((a, b) => Number(b.path.toLowerCase() === exact) - Number(a.path.toLowerCase() === exact)
 				|| a.path.split('/').length - b.path.split('/').length);
-		let noteMatches: PathOption[] = [];
+		let noteMatches: Place[] = [];
 		if (isPath) {
 			const leaf = leaves.find((l) => q === l.norm || q.startsWith(l.norm + '/'));
 			if (leaf) noteMatches = notesIn(leaf, q === leaf.norm ? '' : q.slice(leaf.norm.length + 1));
@@ -111,7 +105,7 @@
 	{#each matches as match, index (match.href)}
 		<button role="option" tabindex="-1" aria-selected={selected === index} id={'folder-' + index}
 			onmousedown={(e) => e.preventDefault()} onclick={() => choose(match.href)}>
-			<Icon name={match.icon ?? 'folder'} size={17} />
+			<Icon name={match.icon} size={17} />
 			<span>{match.path}</span>
 		</button>
 	{:else}

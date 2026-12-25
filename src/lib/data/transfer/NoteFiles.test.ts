@@ -19,8 +19,8 @@ const note = (title: string, body: string, type: Note['type'] = 'note'): Note =>
 });
 
 describe('portableMarkdown', () => {
-	it('keeps only the text of ==highlight==; _italic_ and ___both___ stay', () => {
-		expect(portableMarkdown('==marked==')).toBe('marked');
+	it('keeps the styles, ==highlight== too', () => {
+		expect(portableMarkdown('==marked==')).toBe('==marked==');
 		expect(portableMarkdown('___both___ and _x_')).toBe('___both___ and _x_');
 	});
 
@@ -28,11 +28,11 @@ describe('portableMarkdown', () => {
 		expect(portableMarkdown('a == 1 and b == 2')).toBe('a == 1 and b == 2');
 		expect(portableMarkdown('x==1\ny==2')).toBe('x==1\ny==2');
 		expect(portableMarkdown('snake_case stays')).toBe('snake_case stays');
-		expect(portableMarkdown('`==a== _b_` ==c==')).toBe('`==a== _b_` c');
-		expect(portableMarkdown('==a==\n```\n==b== _c_\n```')).toBe('a\n```\n==b== _c_\n```');
+		expect(portableMarkdown('`==a== _b_` ==c==')).toBe('`==a== _b_` ==c==');
+		expect(portableMarkdown('==a==\n```\n==b== _c_\n```')).toBe('==a==\n```\n==b== _c_\n```');
 		expect(portableMarkdown('$a_b_c$ _')).toBe('$a_b_c$ _');
 		expect(portableMarkdown('$$\n_a_\n$$')).toBe('$$\n_a_\n$$');
-		expect(portableMarkdown('https://x.org/_a_/b ==hi== [w](https://y.org/_c_)')).toBe('https://x.org/_a_/b hi [w](https://y.org/_c_)');
+		expect(portableMarkdown('https://x.org/_a_/b ==hi== [w](https://y.org/_c_)')).toBe('https://x.org/_a_/b ==hi== [w](https://y.org/_c_)');
 	});
 });
 
@@ -47,7 +47,7 @@ describe('parseNoteMarkdown', () => {
 describe('noteMarkdown', () => {
 	it('is clean for other apps, under the title written apart', () => {
 		const md = noteMarkdown(note('Thesis ideas', '- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays'));
-		expect(md).toBe('# Thesis ideas\n\n- Privacy trade-offs\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays\n');
+		expect(md).toBe('# Thesis ideas\n\n- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays\n');
 		expect(parseNoteMarkdown(md).title).toBe('Thesis ideas');
 	});
 

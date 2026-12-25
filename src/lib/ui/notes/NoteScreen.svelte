@@ -6,7 +6,6 @@
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { shell } from '$lib/ui/context';
 	import { ALL, notesHref, type Scope } from '$lib/ui/navigation';
-	import PhoneNoteBar from '$lib/ui/shell/PhoneNoteBar.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import NotePane from './NotePane.svelte';
 
@@ -38,9 +37,7 @@
 <svelte:head><title>{me?.title ?? 'Note'} · Markino</title></svelte:head>
 
 {#snippet header(actions: Snippet, onback: () => void)}
-	<WorkspaceBar scope={parent} {library} title={me?.title || 'Note'} {actions} {onback}>
-		{#snippet phoneBar(at)}<PhoneNoteBar {...at} title={me?.title || 'Note'} {actions} {onback} />{/snippet}
-	</WorkspaceBar>
+	<WorkspaceBar scope={parent} {library} title={me?.title || 'Note'} {actions} {onback} />
 {/snippet}
 
 <div class="area">

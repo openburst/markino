@@ -8,7 +8,6 @@ import { hunks, textChanges } from '$lib/logic/notes/mergeText';
 import { cellWords, changeTable, lineOfRow, pastedCells, placeAt, placeInLine, placeInTable, withCell, type TableChange } from '$lib/logic/notes/tableEdit';
 import type { ContextMenuState, MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 import { wrapMarks } from '$lib/ui/components/wrapMarks';
-import { PHONE_QUERY } from '$lib/ui/phone.svelte';
 import { build as buildInline } from './Inline.svelte';
 import { KeptWidget } from './keptDom';
 
@@ -1014,7 +1013,7 @@ class Cells {
 		}
 	};
 
-	/** What a phone's keyboard asks without a key, and the browser's own menu: Enter, undo. */
+	/** What a keyboard on the screen asks without a key, and the browser's own menu: Enter, undo. */
 	private before = (event: Event) => {
 		const e = event as InputEvent;
 		if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') {
@@ -1067,7 +1066,7 @@ export function underLast(view: EditorView, y: number): boolean {
 	return true;
 }
 
-/** The cell being written in sight again: the keyboard of a phone came up over it. */
+/** The cell being written in sight again: the page got shorter. */
 export const cellInSight = (view: EditorView) => view.plugin(cells)?.area && view.plugin(cells)!.inSight();
 
 /** The cursor in the table that starts at [from]. */
@@ -1120,7 +1119,6 @@ const theme = EditorView.theme({
 		caretColor: 'currentColor', borderRadius: '0', boxShadow: 'none'
 	},
 	// as large as the field is there (app.css)
-	'@supports (-webkit-touch-callout: none)': { '.cm-cell': { fontSize: '16px' } },
 	'.cm-table-tool': {
 		position: 'absolute', display: 'grid', placeItems: 'center', padding: '0', border: '0', borderRadius: '6px', zIndex: '3',
 		background: 'color-mix(in srgb, currentColor 14%, var(--ground, Canvas))', color: 'inherit', cursor: 'pointer', touchAction: 'none', userSelect: 'none',
@@ -1136,8 +1134,6 @@ const theme = EditorView.theme({
 	'.cm-table-more-rows': { left: '0', right: '0', bottom: '1px', height: '15px' },
 	'.cm-table-more-columns': { top: '10px', bottom: '18px', right: '-19px', width: '15px' },
 	'.cm-table-drop': { position: 'absolute', zIndex: '4', borderRadius: '2px', background: 'var(--main)', pointerEvents: 'none' },
-	// no room beside the text of a phone: a column comes from the menu of the one before it
-	['@media ' + PHONE_QUERY]: { '.cm-table-more-columns': { display: 'none' }, '.cm-table-row': { width: '16px', height: '28px' }, '.cm-table-column': { width: '34px', height: '16px', top: '0' } }
 });
 
 /** The tables of Live written in their cells. */

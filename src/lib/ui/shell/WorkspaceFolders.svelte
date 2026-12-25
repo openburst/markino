@@ -67,19 +67,4 @@
 		text-align: left;
 	}
 	.plus { display: grid; place-items: center; width: var(--glyph); height: 33px; flex: none; }
-	/* a phone: one under the other, as wide as the page */
-	@media (max-width: 860px) {
-		.folders { --glyph: 34px; gap: 8px; }
-		a, .make {
-			min-height: 60px;
-			padding: 10px 14px;
-			gap: 13px;
-		}
-		a {
-			border-color: color-mix(in srgb, var(--main) 18%, var(--line));
-			background: color-mix(in srgb, var(--main) 6%, var(--surface));
-		}
-		a:active, .make:active { background: color-mix(in srgb, var(--main) 12%, var(--surface)); }
-		.label { gap: 2px; }
-	}
 </style>

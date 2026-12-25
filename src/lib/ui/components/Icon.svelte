@@ -5,7 +5,6 @@
 		plus: '<path d="M12 5v14M5 12h14"/>',
 		people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2.2.6 3.5 2.4 3.5 5.2"/>',
 		copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
-		history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
 		menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
 		home: '<path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/>',
 		search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',

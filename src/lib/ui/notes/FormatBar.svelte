@@ -6,8 +6,7 @@
 	import { textStyles } from './formatChoices';
 
 	/**
-	 * The bar of the note's editor: what Markdown would be written by hand, by a click. The editor keeps the focus (and a
-	 * phone its keyboard). What the cursor is in is lit; a list of choices opens over the bar, that is under the text.
+	 * The bar of the note's editor: what Markdown would be written by hand, by a click. The editor keeps the focus. What the cursor is in is lit; a list of choices opens over the bar, that is under the text.
 	 */
 	let {
 		state: now,
@@ -325,25 +324,5 @@
 	}
 	.drop .on .hint {
 		color: inherit;
-	}
-	@media (max-width: 860px) {
-		.tools {
-			gap: 3px;
-			padding: 4px;
-		}
-		.group {
-			gap: 0;
-		}
-		.group + .group::before {
-			margin-right: 3px;
-		}
-		.tools button {
-			width: clamp(36px, calc((100vw - 54px) / 8), 44px);
-			height: 42px;
-		}
-		.drop button {
-			min-height: 46px;
-			font-size: 16px;
-		}
 	}
 </style>

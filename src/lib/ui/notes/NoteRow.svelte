@@ -6,7 +6,6 @@
 	import { cardPreview, type DrawnBlock } from '$lib/logic/notes/preview';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
-	import { phone } from '$lib/ui/phone.svelte';
 
 	let {
 		note,
@@ -71,15 +70,14 @@
 			{#if note.archived}<Icon name="archive" size={14} label="Archived" />{/if}
 		</span>
 		{#if words}<span class="words">{words}</span>{/if}
-		{#if location || note.tags.length > 0 || (date && phone.current)}
+		{#if location || note.tags.length > 0}
 			<span class="foot">
 				{#if location}<span class="where">{location}</span>{/if}
 				{#if note.tags.length > 0}<span class="tags">{note.tags.map((t) => `#${t}`).join(' ')}</span>{/if}
-				{#if date && phone.current}<span class="date">{date}</span>{/if}
 			</span>
 		{/if}
 	</span>
-	{#if date && !phone.current}<span class="date">{date}</span>{/if}
+	{#if date}<span class="date">{date}</span>{/if}
 </a>
 
 <style>
@@ -106,26 +104,4 @@
 	.where { flex: 0 1 auto; }
 	.tags { flex: 0 1 auto; }
 	.date { flex: none; padding-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-	/* a phone's: a card for each, its first line, two of its text, and where and when under them */
-	@media (max-width: 860px) {
-		.row {
-			padding: 12px 14px;
-			border: 1px solid var(--line);
-			border-radius: 16px;
-			background: var(--workspace-toolbar);
-		}
-		.row:active { background: var(--chip); }
-		.body { gap: 4px; }
-		.title { font-size: 15px; font-weight: 680; }
-		.words {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			white-space: normal;
-			overflow-wrap: anywhere;
-		}
-		.foot { gap: 10px; }
-		.date { margin-left: auto; padding: 0; }
-	}
 </style>

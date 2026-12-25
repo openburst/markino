@@ -6,13 +6,11 @@
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell } from '$lib/ui/context';
 	import { ALL, inNotes, noteHref, notesHref, scopeFrom, type Scope } from '$lib/ui/navigation';
-	import { phone } from '$lib/ui/phone.svelte';
 	import type { ProjectId } from '$lib/data/ids';
 	import { sameProjectName } from '$lib/data/projects/Project';
 	import NameDialog from '$lib/ui/components/NameDialog.svelte';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
 	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
-	import AddFab from '$lib/ui/shell/AddFab.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import Welcome from '$lib/ui/welcome/Welcome.svelte';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
@@ -118,8 +116,6 @@
 		within: (folder) => (around = folder)
 	});
 
-	// a phone's +: a new note. The archive and the templates have none
-	const adds = $derived(phone.current && ui.loaded && listed && !page.url.searchParams.has('archived') && !page.url.searchParams.has('templates'));
 	const welcome = $derived(ui.loaded && !ui.space);
 
 	// the theme: the user's choice, or the computer's
@@ -148,11 +144,11 @@
 		}
 	});
 
-	// the browser's bar (the phone's status bar, installed) goes with the header
+	// the browser's bar goes with the header
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [ui.settings.appTheme, ui.settings.theme, phone.current];
+		void [ui.settings.appTheme, ui.settings.theme];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
@@ -170,34 +166,6 @@
 		paint();
 		media.addEventListener('change', paint);
 		return () => media.removeEventListener('change', paint);
-	});
-
-	// Safari's keyboard covers the page instead of making it shorter, and moves it up: the frame takes what is left of
-	// the screen, so that the line being written and the buttons under it stay in sight (elsewhere the page itself gets
-	// shorter: app.html, interactive-widget)
-	$effect(() => {
-		const view = window.visualViewport;
-		if (!view || !phone.current) return;
-		const root = document.documentElement.style;
-		const fit = () => {
-			const covered = window.innerHeight - view.height;
-			if (view.scale < 1.05 && covered > 120) {
-				root.setProperty('--app-height', `${Math.round(view.height)}px`);
-				root.setProperty('--app-top', `${Math.max(0, Math.round(view.offsetTop))}px`);
-			} else {
-				root.removeProperty('--app-height');
-				root.removeProperty('--app-top');
-			}
-		};
-		fit();
-		view.addEventListener('resize', fit);
-		view.addEventListener('scroll', fit);
-		return () => {
-			view.removeEventListener('resize', fit);
-			view.removeEventListener('scroll', fit);
-			root.removeProperty('--app-height');
-			root.removeProperty('--app-top');
-		};
 	});
 
 	const anyDialog = $derived(naming != null || shortcutsOpen || welcome);
@@ -253,7 +221,6 @@
 		{:else if !ui.error}
 			<div class="loading" aria-busy="true"></div>
 		{/if}
-		{#if adds}<AddFab onclick={() => void newNote()} />{/if}
 	</div>
 </div>
 
@@ -279,9 +246,6 @@
 		--workspace-content: 1080px;
 		--workspace-gutter: clamp(24px, 5vw, 64px);
 	}
-	@media (max-width: 860px) {
-		.frame { --workspace-gutter: 19px; }
-	}
 	.main {
 		position: relative;
 		min-width: 0;
@@ -304,21 +268,5 @@
 	}
 	.loading {
 		flex: 1;
-	}
-	@media (max-width: 860px) {
-		.frame {
-			position: relative;
-			top: var(--app-top, 0);
-			height: var(--app-height, var(--screen));
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: minmax(0, 1fr);
-		}
-		/* while a field of the page is being written, the keyboard has the bottom */
-		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) .fab) {
-			display: none;
-		}
-		.banner {
-			margin: calc(12px + var(--safe-top)) 16px 0;
-		}
 	}
 </style>

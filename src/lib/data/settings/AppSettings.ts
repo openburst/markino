@@ -33,8 +33,6 @@ export interface AppSettings {
 	/** Every change saves a backup, a moment later: the last one stays in this browser. */
 	autoBackup: boolean;
 	notesLayout: NotesLayout;
-	/** On a phone, a pull down at the top of a page opens the path. */
-	pullForPath: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -42,8 +40,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	appTheme: 'markino',
 	noteFont: 'theme',
 	autoBackup: true,
-	notesLayout: 'grid',
-	pullForPath: true
+	notesLayout: 'grid'
 };
 
 /** The settings as the key-value rows of their table (and as a backup carries them). */
@@ -53,8 +50,7 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		appTheme: s.appTheme,
 		noteFont: s.noteFont,
 		autoBackup: String(s.autoBackup),
-		notesLayout: s.notesLayout,
-		pullForPath: String(s.pullForPath)
+		notesLayout: s.notesLayout
 	};
 }
 
@@ -65,7 +61,6 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		appTheme: APP_THEMES.find((t) => t === rows.appTheme) ?? 'markino',
 		noteFont: NOTE_FONTS.find((f) => f === rows.noteFont) ?? 'theme',
 		autoBackup: rows.autoBackup !== 'false',
-		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid',
-		pullForPath: rows.pullForPath !== 'false'
+		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid'
 	};
 }

@@ -1,7 +1,6 @@
 import { isolateHistory } from '@codemirror/commands';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { moveParts, noteParts, type NotePart } from '$lib/logic/notes/noteParts';
-import { PHONE_QUERY } from '$lib/ui/phone.svelte';
 import { blockMenu, blockPick, pickBlock } from './blockPick';
 
 interface Range {
@@ -17,7 +16,6 @@ const DRAG = 4;
  * click selects it, with its menu (blockPick.ts).
  */
 class MoveHandle {
-	private readonly phone = matchMedia(PHONE_QUERY);
 	private readonly scroller: HTMLElement;
 	private readonly handle = document.createElement('button');
 	private readonly shade = document.createElement('div');
@@ -45,21 +43,13 @@ class MoveHandle {
 		this.handle.onpointerdown = this.start;
 		this.handle.onpointerup = this.drop;
 		this.handle.onlostpointercapture = this.cancel;
-		this.phone.addEventListener('change', this.configure);
-		this.configure();
-	}
-
-	private configure = () => {
+		// nothing of it in sight until the pointer is by a block
 		this.cancel();
-		if (this.phone.matches) {
-			this.detach();
-			return;
-		}
 		this.view.scrollDOM.append(this.handle, this.shade, this.line, this.preview);
 		this.scroller.addEventListener('pointermove', this.move);
 		this.scroller.addEventListener('pointerleave', this.hide);
 		this.scroller.addEventListener('scroll', this.hide);
-	};
+	}
 
 	private detach() {
 		this.scroller.removeEventListener('pointermove', this.move);
@@ -81,7 +71,6 @@ class MoveHandle {
 	destroy() {
 		this.cancel();
 		this.detach();
-		this.phone.removeEventListener('change', this.configure);
 	}
 
 	private hide = () => {

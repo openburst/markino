@@ -8,13 +8,9 @@
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { suggestedName, type SavedNoteFilter } from '$lib/data/settings/SavedNoteFilters';
 	import { anyBesidesProject, NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_PROJECT, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
-	import { noteDateLabel } from '$lib/logic/dates';
-	import { localDateOf } from '$lib/logic/time';
-	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Choices from '$lib/ui/components/Choices.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
-	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import { shell } from '$lib/ui/context';
@@ -23,7 +19,6 @@
 	import type { ProjectId } from '$lib/data/ids';
 	import ProjectDialogs from '$lib/ui/projects/ProjectDialogs.svelte';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
-	import { phone } from '$lib/ui/phone.svelte';
 	import type { ImportFile } from '$lib/data/transfer/NoteImport';
 	import { chosenFiles, dragsFiles, droppedFiles, importNoteFiles, NOTE_FILES, takesFolders } from './importNotes';
 	import FilterNameDialog from './FilterNameDialog.svelte';
@@ -190,8 +185,8 @@
 		if (at && openMenu(at)) e.preventDefault();
 	}
 
-	/** The menu of a note's card, or of a project's folder ([at]: a right click, or a long press on a phone); false for none. */
-	function openMenu(at: Hold): boolean {
+	/** The menu of a note's card, or of a project's folder ([at]: a right click); false for none. */
+	function openMenu(at: { el: HTMLElement; x: number; y: number }): boolean {
 		const folder = s.projects.get(at.el.dataset.folder ?? '');
 		if (folder) {
 			menuOf = null;
@@ -216,7 +211,7 @@
 			items: [
 				{ label: 'Open', icon: 'noteDoc', onclick: () => openNote(n.id) },
 				{ label: 'Edit', icon: 'edit', onclick: () => openNote(n.id, true) },
-				...(phone.current ? [] : [{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') }]),
+				{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') },
 				{ kind: 'rule' },
 				...(n.type === 'template'
 					? [
@@ -275,25 +270,21 @@
 	let dialogs = $state<ReturnType<typeof ProjectDialogs>>();
 	const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
-	/** When a note was last written, for its row: on a phone near days are in words. */
+	/** When a note was last written, for its row. */
 	function noteDate(n: NoteHeader): string | undefined {
 		const at = lastNoteChange(n, s.edits);
-		if (!at) return undefined;
-		return phone.current ? noteDateLabel(localDateOf(new Date(at)), app.clock.today()) : dateFormat.format(at);
+		return at ? dateFormat.format(at) : undefined;
 	}
 
 	const recent = $derived(folders ? s.notes.slice(0, 6) : []);
-	const noteCount = $derived(`${s.notes.length} ${s.notes.length === 1 ? 'note' : 'notes'}`);
 
 	function browseFolders() {
 		showNoteFolders(true);
 		if (flat) setParam('view', null);
 	}
 
-	let scrolled = $state(false);
 	function onscroll(e: Event) {
 		scrollTop = (e.currentTarget as HTMLElement).scrollTop;
-		scrolled = scrollTop > 400;
 	}
 
 	// Collection actions.
@@ -392,7 +383,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (files dropped on it: the menu has Import for the keyboard) -->
 <div class="collection" {ondragenter} {ondragleave} {ondragover} {ondrop}>
 	{#if over > 0}<div class="drop" aria-hidden="true"><span><Icon name="upload" size={22} />Drop notes or their folder here</span></div>{/if}
-	{#if !phone.current}
 	<header class="collection-head">
 		<div class="content">
 			<div class="heading">
@@ -438,43 +428,22 @@
 			</div>
 		</div>
 	</header>
-	{/if}
 
 	<!-- svelte-ignore a11y_no_static_element_interactions (the right click is the notes' own menu) -->
-	<div class="scroller" bind:this={scrollEl} {onscroll} oncontextmenu={onContextMenu} use:longPress={{ selector: '[data-note], [data-folder]', onpress: (at) => void openMenu(underHeld(at)) }} data-ready={s.loaded ? 'true' : undefined} data-page-scroll>
+	<div class="scroller" bind:this={scrollEl} {onscroll} oncontextmenu={onContextMenu} data-ready={s.loaded ? 'true' : undefined} data-page-scroll>
 		<div class="content" bind:clientWidth={width}>
-			{#if phone.current}
-				<!-- a phone has the title in the path over it: what is shown, and what can be done with it, go up with the notes -->
-				<div class="phone-line">
-					{#if folders}<h2 id="folder-title">Folders</h2>
-					{:else}
-						{#if canFold}<button class="to-folders" onclick={browseFolders}><Icon name="folder" size={18} />Folders</button>{/if}
-						{#if s.loaded}<span class="shown">{noteCount}{s.applied ? ` · ${s.applied.name}` : ''}</span>{/if}
-					{/if}
-					<div class="phone-actions">
-						{#if quick.templates}<button class="to-folders" onclick={newTemplate}><Icon name="plus" size={18} />New template</button>{/if}
-						<button class="round" aria-label="Filters" aria-pressed={filterCount > 0} onclick={openFilters}><Icon name="filters" size={20} />{#if filterCount > 0}<span class="dot"></span>{/if}</button>
-						{#if more.length > 0}<MoreMenu label="Notes menu" items={more} />{/if}
-						{#if library}<button class="round" aria-label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(notesHref(scope))}><Icon name="close" size={20} /></button>{/if}
-					</div>
-				</div>
-				{#if keeps && s.saved.length > 0}<div class="saved-list scroll-row">{@render savedFilters()}</div>{/if}
-			{/if}
 			{#if folders}
 				<section aria-labelledby="folder-title">
-					{#if !phone.current}
-						<div class="section-head">
-							<h2 id="folder-title">Folders</h2>
-							<a class="see-all" href={notesHref(scope, { view: 'all' })}>All notes <Icon name="chevronRight" size={15} /></a>
-						</div>
-					{/if}
+					<div class="section-head">
+						<h2 id="folder-title">Folders</h2>
+						<a class="see-all" href={notesHref(scope, { view: 'all' })}>All notes <Icon name="chevronRight" size={15} /></a>
+					</div>
 					<WorkspaceFolders />
 				</section>
 				{#if recent.length > 0}
 					<section class="recent" aria-labelledby="recent-title">
 						<div class="section-head">
-							<h2 id="recent-title">{#if phone.current}<Icon name="history" size={18} />{/if}Recent notes</h2>
-							{#if phone.current}<a class="see-all" href={notesHref(scope, { view: 'all' })}>All {noteCount} <Icon name="chevronRight" size={16} /></a>{/if}
+							<h2 id="recent-title">Recent notes</h2>
 						</div>
 						{#each recent as n (n.id)}
 							<NoteRow
@@ -513,7 +482,6 @@
 									note={n}
 									project={n.projectId ? s.projects.get(n.projectId) : undefined}
 									showProject={scope.project == null}
-									date={phone.current ? noteDate(n) : undefined}
 									armed={n.id === armed}
 									onopen={openNote}
 								/>
@@ -535,10 +503,6 @@
 				{/each}
 			</div>
 		</div>
-		<BackToTop
-			shown={scrolled}
-			onclick={() => scrollEl?.scrollTo({ top: 0, behavior: 'smooth' })}
-		/>
 	</div>
 </div>
 
@@ -917,57 +881,5 @@
 		color: var(--on-accent);
 		font-size: 16px;
 		font-weight: 500;
-	}
-	@media (max-width: 860px) {
-		.scroller {
-			/* the + is over the end of it */
-			padding: 0 0 calc(100px + var(--safe-bottom));
-			scrollbar-gutter: auto;
-			scrollbar-width: none;
-		}
-		.phone-line {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			min-height: 60px;
-		}
-		.phone-line h2 { margin: 0; font-size: 16px; font-weight: 700; }
-		.shown { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
-		.phone-actions { display: flex; align-items: center; gap: 8px; margin: 0 -7px 0 auto; }
-		.round, .phone-actions :global(.chip.round) {
-			position: relative;
-			flex: none;
-			display: grid;
-			place-items: center;
-			width: 40px;
-			height: 40px;
-			padding: 0;
-			border: 0;
-			border-radius: 50%;
-			background: var(--chip);
-			color: var(--text);
-		}
-		.dot { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--chip); }
-		.to-folders {
-			display: flex;
-			align-items: center;
-			gap: 7px;
-			flex: none;
-			min-height: 40px;
-			padding: 0 14px 0 12px;
-			border: 0;
-			border-radius: 999px;
-			background: var(--chip);
-			font-size: 14px;
-			font-weight: 550;
-		}
-		.saved-list { margin: 0 calc(-1 * var(--workspace-gutter)); padding: 0 var(--workspace-gutter) 10px; }
-		.saved-list :global(.chip) { height: 36px; padding-inline: 12px; font-size: 13.5px; }
-		.recent { margin-top: 18px; display: grid; gap: 8px; }
-		.recent .section-head { padding: 0; min-height: 44px; border: 0; }
-		.recent h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
-		.recent h2 :global(svg) { color: var(--muted); }
-		.see-all { min-height: 40px; font-size: 13.5px; }
-		.sheet { padding: 20px; }
 	}
 </style>

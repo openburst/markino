@@ -9,7 +9,8 @@ To do:
 - [ ] Run them all (`npm run build && npm run test:e2e`), in Chromium and Firefox, and fix what fails
 - [ ] `import.spec.ts`: still speaks of several spaces ("Rotaract", "University")
 - [ ] `saved-filters.spec.ts`: the filter of a tag that no note has any more
-- [ ] `phone.spec.ts`: still looks for the tabs at the bottom (`Main`): Search and Settings are in the bar at the top
+- [ ] The tests that make the page as small as a phone's (`app`, `lists`, `import`, `editor-stability`, `note-stress`,
+      `format`, `note-quotes`, `note-perf`): there is no phone layout any more
 - [ ] `perf.spec.ts`: still watches for a task (`__firstTask`)
 - [ ] `scripts/gen-dataset.mjs`: still multiplies Pallino's demo, with its tasks; the `@perf` tests need it
 

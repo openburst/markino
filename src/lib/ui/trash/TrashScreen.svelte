@@ -4,7 +4,6 @@
 	import { dateLabel, dayOfMoment, clockLabel, timeOfMoment } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { phone } from '$lib/ui/phone.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
 
@@ -37,7 +36,7 @@
 	<div class="content">
 		<header class="page-head">
 			<div>
-				{#if !phone.current}<h1>Trash</h1>{/if}
+				<h1>Trash</h1>
 				<p>What was deleted in the last {TRASH_DAYS} days</p>
 			</div>
 			{#if entries.length > 0}
@@ -75,7 +74,7 @@
 	.content {
 		width: min(100% - var(--workspace-gutter) * 2, 900px);
 		margin-inline: auto;
-		padding: clamp(20px, 4vh, 48px) 0 calc(56px + var(--safe-bottom));
+		padding: clamp(20px, 4vh, 48px) 0 56px;
 	}
 	.page-head {
 		display: flex;
@@ -181,26 +180,5 @@
 	.empty-btn:hover {
 		background: color-mix(in srgb, var(--danger) 8%, var(--surface));
 		border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
-	}
-	@media (max-width: 660px) {
-		.scroll {
-			scrollbar-width: none;
-		}
-		.content {
-			padding-top: 10px;
-		}
-		.page-head {
-			min-height: 48px;
-			padding-bottom: 14px;
-			margin-bottom: 14px;
-		}
-		.page-head p {
-			color: var(--muted);
-			font-size: 14px;
-		}
-		li {
-			padding: 12px;
-			gap: 8px;
-		}
 	}
 </style>

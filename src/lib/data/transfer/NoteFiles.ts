@@ -1,5 +1,5 @@
 import { noteTypeOf, type Note, type NoteType } from '$lib/data/notes/Note';
-import { fencedLines, headingWords, parseBlocks, replaceInProse } from '$lib/logic/notes/markdownBlocks';
+import { fencedLines, headingWords, parseBlocks } from '$lib/logic/notes/markdownBlocks';
 import { letteredLines } from '$lib/logic/notes/letteredLists';
 import { resizePicture } from '$lib/logic/notes/noteImages';
 import { autoTitle, hasAutoTitle } from '$lib/logic/notes/NoteLanguage';
@@ -23,17 +23,13 @@ export interface ImportedNote {
 	type: NoteType;
 }
 
-const HIGHLIGHT = /(?<![\p{L}\p{N}=])==(?![\s=])[^=\n]+(?<![\s=])==(?![\p{L}\p{N}=])/gu;
-
 /**
- * Markdown other apps read the same way: ==highlight== keeps only its text (elsewhere there is none). In code, formulas
- * and web addresses nothing changes. The items of a list with letters, which Markdown hasn't, end with two spaces:
+ * Markdown other apps read the same way; ==highlight== is Obsidian's and Bear's too. The items of a list with letters, which Markdown hasn't, end with two spaces:
  * elsewhere they would be one paragraph. A picture is its Markdown alone, "![caption](img/…)": how wide it is here is a
  * comment only Markino reads.
  */
 export function portableMarkdown(body: string): string {
-	const highlit = replaceInProse(body, HIGHLIGHT, (m) => m.slice(2, -2));
-	return pictureLinesPlain(letteredLinesApart(highlit));
+	return pictureLinesPlain(letteredLinesApart(body));
 }
 
 /** The ">" a line starts with, in a quote or a callout. */

@@ -133,7 +133,7 @@
 	}
 	.close {
 		position: absolute;
-		top: calc(16px + var(--safe-top));
+		top: 16px;
 		right: 16px;
 		width: 44px;
 		height: 44px;

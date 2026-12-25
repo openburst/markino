@@ -8,7 +8,6 @@
 	import { shell } from '$lib/ui/context';
 	import { download, withoutPictures } from '$lib/ui/download';
 	import { chosenFiles, importNoteFiles, NOTE_FILES, takesFolders } from '$lib/ui/notes/importNotes';
-	import { phone } from '$lib/ui/phone.svelte';
 	import { SettingsViewModel } from './SettingsViewModel.svelte';
 
 	const { app, toast, vm: shellVm } = shell();
@@ -121,7 +120,7 @@
 			<p class="help">Each theme has its colours and typefaces, in light and dark alike.</p>
 			<span class="field" id="light-label">Light or dark</span>
 			<div class="seg" role="radiogroup" aria-labelledby="light-label">
-				{#each [['system', phone.current ? 'Like the phone' : 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
+				{#each [['system', 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
 					<button role="radio" aria-checked={s.settings.theme === id} onclick={() => vm.update((x) => ({ ...x, theme: id as ThemeMode }))}>{label}</button>
 				{/each}
 			</div>
@@ -135,24 +134,6 @@
 			</div>
 			<p class="help">The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.</p>
 		</section>
-
-		{#if phone.current}
-			<section>
-				<h2>Navigation</h2>
-				<label class="switch"
-					>Pull down for the path<input
-						class="toggle"
-						type="checkbox"
-						checked={s.settings.pullForPath}
-						onchange={(e) => {
-							const on = e.currentTarget.checked;
-							void vm.update((x) => ({ ...x, pullForPath: on }));
-						}}
-					/></label
-				>
-				<p class="help">A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.</p>
-			</section>
-		{/if}
 
 		<section>
 			<h2>Your data</h2>
@@ -298,7 +279,7 @@
 	.content {
 		width: min(100% - var(--workspace-gutter) * 2, 900px);
 		margin-inline: auto;
-		padding: clamp(20px, 4vh, 48px) 0 calc(56px + var(--safe-bottom));
+		padding: clamp(20px, 4vh, 48px) 0 56px;
 	}
 	.page-head {
 		display: flex;
@@ -403,7 +384,7 @@
 		color: var(--muted);
 		margin-bottom: -6px;
 	}
-	input:not(.toggle) {
+	input {
 		border: 1px solid var(--line);
 		background: var(--surface);
 		border-radius: 9px;
@@ -412,7 +393,7 @@
 		color: var(--text);
 		outline-offset: -1px;
 	}
-	input:not(.toggle):focus {
+	input:focus {
 		border-color: var(--muted);
 	}
 	.name-form {
@@ -431,17 +412,6 @@
 	}
 	.name-form button:disabled {
 		opacity: 0.55;
-	}
-	/* the colours a space can have, each its shape */
-	.switch {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		min-height: 40px;
-		color: var(--text);
-		font-size: 14.5px;
-		cursor: pointer;
 	}
 	.themes {
 		display: grid;
@@ -588,9 +558,6 @@
 		padding: 0 0 0 8px;
 	}
 	@media (max-width: 700px) {
-		.scroll {
-			scrollbar-width: none;
-		}
 		.page-head {
 			flex-direction: column;
 			align-items: stretch;
@@ -609,10 +576,6 @@
 		}
 		section {
 			padding: 16px;
-		}
-		input:not(.toggle) {
-			min-height: 44px;
-			font-size: 16px;
 		}
 		.buttons .secondary {
 			flex: 1 1 100%;

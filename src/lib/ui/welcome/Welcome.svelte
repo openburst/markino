@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { shell } from '$lib/ui/context';
-	import { phone } from '$lib/ui/phone.svelte';
 
 	/**
 	 * The first start on this browser: the space everything will be in, named by who writes in it, and whether to begin with
@@ -51,7 +50,7 @@
 	>
 		<img src="/icons/icon-192.png" alt="" width="72" height="72" />
 		<h1>Welcome to Markino</h1>
-		<p>Your notes, in Markdown, on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
+		<p>Your notes, in Markdown, on your computer. They stay in this browser, and work offline.</p>
 		<label>
 			Name your space
 			<!-- svelte-ignore a11y_autofocus -->
@@ -186,49 +185,5 @@
 	}
 	.error {
 		color: var(--danger);
-	}
-	/* on a phone, a page of its own in the brand's colours */
-	@media (max-width: 860px) {
-		.welcome {
-			padding: 0;
-			align-items: flex-end;
-			background: #cbae8b;
-			overflow-y: auto;
-		}
-		.card {
-			width: 100%;
-			min-height: 64%;
-			border-radius: 32px 32px 0 0;
-			padding: 60px 24px calc(28px + var(--safe-bottom));
-			box-shadow: none;
-			position: relative;
-		}
-		img {
-			position: absolute;
-			top: -44px;
-			width: 88px;
-			height: 88px;
-			border-radius: 26px;
-			box-shadow: 0 8px 24px rgba(46, 32, 20, 0.28);
-		}
-		h1 {
-			margin: 0;
-			font-size: 28px;
-		}
-		input {
-			min-height: 52px;
-			border-radius: 16px;
-		}
-		.actions {
-			flex-direction: column;
-		}
-		.actions button {
-			flex: none;
-			height: 52px;
-			font-size: 16px;
-		}
-		.link {
-			min-height: 40px;
-		}
 	}
 </style>

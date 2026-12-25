@@ -47,11 +47,4 @@
 		border-color: var(--accent);
 		color: var(--on-accent);
 	}
-	@media (max-width: 860px) {
-		button {
-			height: 42px;
-			padding: 0 16px;
-			border-radius: 12px;
-		}
-	}
 </style>

@@ -264,40 +264,6 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	@media (max-width: 860px) {
-		.card {
-			padding: 14px 14px 13px;
-			border-radius: 18px;
-		}
-		.card:hover {
-			box-shadow: none;
-			transform: none;
-		}
-		.card:active {
-			transform: scale(0.985);
-		}
-		.title,
-		.line.lead {
-			font-size: 15px;
-		}
-		.text {
-			font-size: 13px;
-		}
-		.box {
-			width: 13px;
-			height: 13px;
-			margin-top: 2.5px;
-		}
-	}
-	/* with a finger, a long press is the card's menu (longPress): not the browser's callout, nor words selected */
-	@media (pointer: coarse) {
-		.card {
-			-webkit-touch-callout: none;
-			-webkit-user-select: none;
-			user-select: none;
-			-webkit-user-drag: none;
-		}
-	}
 	.picon {
 		display: inline-flex;
 		vertical-align: -2px;
