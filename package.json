@@ -1,8 +1,12 @@
 {
 	"name": "markino",
 	"version": "0.1.0",
+	"author": "openburst",
+	"homepage": "https://github.com/openburst/markino",
 	"private": true,
 	"type": "module",
+	"main": "desktop/main.mjs",
+	"desktopName": "markino.desktop",
 	"description": "Markino: a Markdown editor. An installable, offline-first PWA (Svelte 5 + SvelteKit SPA, SQLite WASM in a worker).",
 	"license": "AGPL-3.0-or-later",
 	"scripts": {
@@ -15,7 +19,23 @@
 		"test": "vitest run",
 		"test:e2e": "playwright test --trace off --grep-invert @perf",
 		"test:perf": "playwright test --trace off --grep @perf",
-		"serve": "node scripts/serve.mjs"
+		"serve": "node scripts/serve.mjs",
+		"desktop": "vite build && electron .",
+		"appimage": "vite build && electron-builder --linux AppImage --publish never"
+	},
+	"build": {
+		"appId": "io.github.openburst.markino",
+		"productName": "Markino",
+		"directories": { "output": "dist" },
+		"files": ["build/**/*", "desktop/**/*", "package.json", "!node_modules"],
+		"npmRebuild": false,
+		"linux": {
+			"syncDesktopName": true,
+			"target": "AppImage",
+			"category": "Office",
+			"icon": "static/icons/icon-512.png",
+			"artifactName": "Markino-${version}-${arch}.AppImage"
+		}
 	},
 	"devDependencies": {
 		"@playwright/test": "1.63.0",
@@ -23,6 +43,8 @@
 		"@sveltejs/kit": "3.5.3",
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@types/node": "22.20.5",
+		"electron": "45.8.2",
+		"electron-builder": "26.18.0",
 		"svelte": "5.61.1",
 		"svelte-check": "4.8.1",
 		"typescript": "6.0.3",

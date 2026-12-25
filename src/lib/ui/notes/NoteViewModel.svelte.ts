@@ -160,6 +160,8 @@ export class NoteViewModel {
 		}
 		const followed = followedH1(n.title, n.body, body);
 		if (followed != null) return { title: followed, body };
+		// a note being written for the first time is named by its first line as it is now, not as it was at its first save
+		if (this.fresh && hasAutoTitle(n)) return { title: autoTitle(body), body };
 		const stable = n.title.trim();
 		if (stable !== '' && stable !== 'New note') return { title: stable, body };
 		return { title: autoTitle(body), body };
@@ -322,7 +324,7 @@ export class NoteViewModel {
 		const h1 = leadingH1Title(body);
 		const written = this.draft.title ?? this.saving?.title ?? (this.typedTitle != null && this.typedTitle.trim() === n.title ? this.typedTitle : null);
 		const followed = bodyEdited ? followedH1(n.title, n.body, body) : null;
-		const title = written ?? followed ?? (n.title === 'New note' ? (h1 ?? autoTitle(body)) : n.title);
+		const title = written ?? followed ?? (n.title === 'New note' || (this.fresh && bodyEdited && hasAutoTitle(n)) ? (h1 ?? autoTitle(body)) : n.title);
 		const auto = written == null ? hasAutoTitle(n) : written.trim() === '';
 		const today = this.app.clock.today();
 		const edited = editedLabel(this.edits.get(n.id) ?? null, this.app.clock.nowMs(), today) ?? (n.createdAt ? createdLabel(n.createdAt, today) : null) ?? '';

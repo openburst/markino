@@ -1,7 +1,8 @@
 # How Markino is made
 
 A single-page app (SvelteKit with `adapter-static`, no server rendering): the build is static files that any server can
-serve, with `index.html` for every route. It works offline, and sends nothing anywhere.
+serve, with `index.html` for every route. It works offline, and sends nothing anywhere. The desktop app is this build in a
+window.
 
 ## The parts
 
@@ -23,6 +24,20 @@ serve, with `index.html` for every route. It works offline, and sends nothing an
 - There is one row in `spaces`. Several spaces would need no change to the notes and projects, which already say theirs.
 - Pictures are in a cache of the browser (`PictureCache.ts`), by the hash of what they hold.
 - A text not yet saved when the page goes is kept in `localStorage` (`draftJournal.ts`) and joined to its note next time.
+
+## The desktop app
+
+The same build in an Electron window (`desktop/`), served from `app://markino`, with no service worker. The notes are
+files: the folder is the space, a folder in it a project, `Title.md` a note, its pictures in `img/` beside it. What a name
+and a text can't say (a template, the archive) is between two `---` at the top; what another app wrote there stays.
+`.markino/vault.json` marks the folder, and keeps the space's name and the projects' icons.
+
+- The files are what counts. The database (one for each folder) is what the screens read, and can be made again from them.
+- `data/vault/VaultSync.ts` keeps them the same: for each note it remembers what both had the last time, so it knows which
+  changed. Both: the texts are joined, as two tabs' are.
+- Nothing is written over unread (a write says what it expects to find), a file untouched in Markino is never rewritten,
+  what is deleted goes to the computer's trash, and without `.markino/vault.json` nothing in the folder is touched.
+- `desktop/disk.mjs` does the work on the disk; the page asks for it through `desktop/preload.cjs`.
 
 ## The hierarchy
 

@@ -62,7 +62,7 @@ function letteredLinesApart(body: string): string {
 }
 
 /** [name] as YAML reads it back: as it is, or in quotes when it could be something else ("true", "2026", "a: b"). */
-const yamlText = (name: string) =>
+export const yamlText = (name: string) =>
 	/^\p{L}(?:[\p{L}\p{N} _.&'()+/-]*[\p{L}\p{N}.)+])?$/u.test(name) && !/^(?:true|false|null|yes|no|on|off|y|n)$/i.test(name) ? name : JSON.stringify(name);
 
 /**
@@ -94,7 +94,7 @@ export function isNoteFile(name: string): boolean {
 }
 
 /** "a" and 'a' in a front matter are a. */
-function unquoted(v: string): string {
+export function unquoted(v: string): string {
 	const text = v.trim();
 	if (/^".*\\.*"$/.test(text)) {
 		try {
@@ -107,7 +107,7 @@ function unquoted(v: string): string {
 }
 
 /** The tags of "one, #two, 'three'". */
-const listed = (v: string) => v.split(',').map((t) => unquoted(t).replace(/^#/, '')).filter(Boolean);
+export const listed = (v: string) => v.split(',').map((t) => unquoted(t).replace(/^#/, '')).filter(Boolean);
 
 /** Reads a note from any Markdown file, where the first "# heading", or [fallbackTitle], is the title. */
 export function parseNoteMarkdown(text: string, fallbackTitle = 'Imported note'): ImportedNote {

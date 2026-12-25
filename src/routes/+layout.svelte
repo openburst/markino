@@ -13,6 +13,7 @@
 	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import Welcome from '$lib/ui/welcome/Welcome.svelte';
+	import { desktop } from '$lib/desktop/desktop';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
 	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 	import { APP_THEMES, NOTE_FONTS, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
@@ -62,6 +63,8 @@
 	}
 
 	const ui = $derived(vm.uiState);
+	let vaultProblem = $state<string | null>(null);
+	onDestroy(container.vaultProblem.subscribe((p) => (vaultProblem = p)));
 	const noteDetail = $derived(page.url.pathname.startsWith('/note/'));
 	const listed = $derived(inNotes(page.url.pathname));
 	// a note says its folder itself (within); Settings and the trash have none
@@ -116,7 +119,8 @@
 		within: (folder) => (around = folder)
 	});
 
-	const welcome = $derived(ui.loaded && !ui.space);
+	// with a folder chosen the space makes itself (openVault)
+	const welcome = $derived(ui.loaded && !ui.space && !desktop?.folder);
 
 	// the theme: the user's choice, or the computer's
 	$effect(() => {
@@ -216,6 +220,12 @@
 				This browser window can't keep data: what you write here goes when you close it. Open Markino in a normal window to keep it.
 			</div>
 		{/if}
+		{#if vaultProblem && desktop}
+			<div class="banner error" role="alert">
+				Your folder and Markino are not in step ({vaultProblem}). Nothing in it was lost.
+				<button onclick={() => void desktop?.changeFolder()}>Choose a folder…</button>
+			</div>
+		{/if}
 		{#if ui.loaded}
 			{@render children()}
 		{:else if !ui.error}
@@ -265,6 +275,15 @@
 	.banner.error {
 		background: #4a1a1a;
 		color: #ffd6d2;
+	}
+	.banner button {
+		margin-left: 10px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
 	}
 	.loading {
 		flex: 1;

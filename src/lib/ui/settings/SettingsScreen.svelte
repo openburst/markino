@@ -5,6 +5,7 @@
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
+	import { desktop } from '$lib/desktop/desktop';
 	import { shell } from '$lib/ui/context';
 	import { download, withoutPictures } from '$lib/ui/download';
 	import { chosenFiles, importNoteFiles, NOTE_FILES, takesFolders } from '$lib/ui/notes/importNotes';
@@ -72,7 +73,7 @@
 				<span class="emblem" aria-hidden="true"><Icon name="settings" size={24} /></span>
 				<div class="heading-text">
 					<h1>Settings</h1>
-					<p>{ui.space?.name ?? ''} · in this browser</p>
+					<p>{ui.space?.name ?? ''} · {desktop ? 'on this computer' : 'in this browser'}</p>
 				</div>
 			</div>
 			<div class="stats">
@@ -90,6 +91,18 @@
 			</form>
 			<p class="help">Everything you write is in it; its projects are its folders.</p>
 		</section>
+
+		{#if desktop}
+			<section>
+				<h2>Folder</h2>
+				<p class="help where">{desktop.folder}</p>
+				<div class="buttons">
+					<button class="secondary" onclick={() => void desktop?.showFolder()}><Icon name="folder" size={18} />Show the folder</button>
+					<button class="secondary" onclick={() => void desktop?.changeFolder()}><Icon name="expand" size={18} />Use another folder…</button>
+				</div>
+				<p class="help">Each note is a .md file in it, each project a folder. What you change there with other apps comes in here.</p>
+			</section>
+		{/if}
 
 		<section>
 			<h2>Appearance</h2>
@@ -215,7 +228,8 @@
 								})
 						})}>Add the demo</button
 				>
-				<button
+				<!-- with a folder, the files are what there is: they are deleted there -->
+				{#if !desktop}<button
 					class="secondary danger"
 					disabled={busy}
 					onclick={() =>
@@ -226,11 +240,11 @@
 							danger: true,
 							action: () => run('Erase', async () => void (await vm.erase()))
 						})}>Erase everything</button
-				>
+				>{/if}
 			</div>
 		</section>
 
-		{#if s.storage}
+		{#if s.storage && !desktop}
 			<section>
 				<h2>Storage</h2>
 				<dl>
@@ -412,6 +426,11 @@
 	}
 	.name-form button:disabled {
 		opacity: 0.55;
+	}
+	.where {
+		overflow-wrap: anywhere;
+		font-family: var(--code-font);
+		color: var(--text);
 	}
 	.themes {
 		display: grid;

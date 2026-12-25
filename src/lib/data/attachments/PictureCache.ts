@@ -8,7 +8,9 @@
 const CACHE = 'markino-pictures-1';
 const memory = new Map<string, Blob>();
 
-const keyOf = (file: string) => `/__markino/pictures/${encodeURIComponent(file)}`;
+// The Cache Storage takes only web addresses: the desktop app's pages ("app://") name theirs with one that is nobody's.
+const ORIGIN = typeof location !== 'undefined' && !location.protocol.startsWith('http') ? 'https://markino.invalid' : '';
+const keyOf = (file: string) => `${ORIGIN}/__markino/pictures/${encodeURIComponent(file)}`;
 
 async function open(): Promise<Cache | null> {
 	try {

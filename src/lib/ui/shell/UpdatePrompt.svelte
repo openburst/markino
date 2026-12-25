@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { desktop } from '$lib/desktop/desktop';
 
 	/*
 	 * The app updates itself: a new service worker waits, and "New version" says so. A click
@@ -14,7 +15,8 @@
 	}
 
 	onMount(() => {
-		if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
+		// the desktop app is all on the computer already, and is updated as a program is
+		if (desktop || !('serviceWorker' in navigator) || import.meta.env.DEV) return;
 		// the new version took this page over, asked here or in another tab: one version at a time opens the database
 		let reloading = false;
 		const had = navigator.serviceWorker.controller != null;

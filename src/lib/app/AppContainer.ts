@@ -1,3 +1,4 @@
+import { StateFlow } from '$lib/data/Flow';
 import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
 import { BrowserAttachmentRepository } from '$lib/data/attachments/local/BrowserAttachmentRepository';
 import { database, type Database } from '$lib/data/local/Database';
@@ -16,6 +17,7 @@ import type { TransferRepository } from '$lib/data/transfer/TransferRepository';
 import { SqliteTransferRepository } from '$lib/data/transfer/local/SqliteTransferRepository';
 import type { TrashRepository } from '$lib/data/trash/TrashRepository';
 import { SqliteTrashRepository } from '$lib/data/trash/local/SqliteTrashRepository';
+import { desktop } from '$lib/desktop/desktop';
 import { parseIsoDate } from '$lib/logic/time';
 
 /**
@@ -36,6 +38,8 @@ export interface AppContainer {
 	attachments: AttachmentRepository;
 	/** Where the data is kept, once the database is open. */
 	ready: Promise<OpenResult>;
+	/** The desktop app: why its folder and the notes aren't in step, or null. */
+	vaultProblem: StateFlow<string | null>;
 }
 
 /** A fixed day for the demo and the tests: `?today=2026-11-04`, kept for the tab. */
@@ -81,7 +85,19 @@ export function app(): AppContainer {
 		trash,
 		transfer: new SqliteTransferRepository(store, notes, projects, attachments),
 		attachments,
-		ready
+		ready,
+		vaultProblem: new StateFlow<string | null>(null)
 	};
+	// the desktop app with a folder: its files and the notes are kept the same by the window that holds the database
+	const made = container;
+	if (desktop?.folder) {
+		const computer = desktop;
+		db.onLeader(
+			() =>
+				void ready
+					.then(async () => (await import('./openVault')).openVault(made, store, computer))
+					.catch((e) => (made.vaultProblem.value = String((e as Error)?.message ?? e)))
+		);
+	}
 	return container;
 }

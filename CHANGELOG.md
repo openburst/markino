@@ -11,6 +11,8 @@
 - A new note (`N`, or **New note**) opens on a page of its own, in the folder shown. Its project is under its title. Left
   with nothing written, it goes.
 - Markino's icon.
+- A desktop app for Linux (AppImage): notes are `.md` files in a folder you choose, kept in step with what other apps
+  write there.
 - A note is saved as a `.md` file, with its project at the top (`project: Recipes` between two `---`).
 - Backups and notes of Pallino can be imported: a task placed in a note becomes a to-do.
 

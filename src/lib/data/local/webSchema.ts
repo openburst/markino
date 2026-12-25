@@ -21,7 +21,11 @@ import { SEARCH_INDEX } from './protocol';
 const WEB_TABLES = [
 	'CREATE TABLE IF NOT EXISTS `web_note_edits` (`note_id` TEXT NOT NULL, `edited_at` INTEGER NOT NULL, PRIMARY KEY(`note_id`))',
 	'CREATE TABLE IF NOT EXISTS `web_meta` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))',
-	'CREATE TABLE IF NOT EXISTS `web_note_previews` (`note_id` TEXT NOT NULL, `preview` TEXT NOT NULL, PRIMARY KEY(`note_id`)) WITHOUT ROWID'
+	'CREATE TABLE IF NOT EXISTS `web_note_previews` (`note_id` TEXT NOT NULL, `preview` TEXT NOT NULL, PRIMARY KEY(`note_id`)) WITHOUT ROWID',
+	// the desktop app: what each note and its file, and each project and its folder, had the last time (VaultSync)
+	`CREATE TABLE IF NOT EXISTS vault_files (note_id TEXT NOT NULL PRIMARY KEY, path TEXT NOT NULL, text TEXT NOT NULL, mtime INTEGER NOT NULL,
+	 size INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, project_id TEXT, type TEXT NOT NULL, archived INTEGER NOT NULL)`,
+	'CREATE TABLE IF NOT EXISTS vault_folders (project_id TEXT NOT NULL PRIMARY KEY, folder TEXT NOT NULL, name TEXT NOT NULL)'
 ];
 
 /*

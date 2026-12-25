@@ -13,6 +13,7 @@
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
+	import { desktop } from '$lib/desktop/desktop';
 	import { shell } from '$lib/ui/context';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref, notesHref, scopeFrom } from '$lib/ui/navigation';
@@ -211,7 +212,7 @@
 			items: [
 				{ label: 'Open', icon: 'noteDoc', onclick: () => openNote(n.id) },
 				{ label: 'Edit', icon: 'edit', onclick: () => openNote(n.id, true) },
-				{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') },
+				{ label: desktop ? 'Open in a new window' : 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') },
 				{ kind: 'rule' },
 				...(n.type === 'template'
 					? [
