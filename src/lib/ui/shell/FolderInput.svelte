@@ -1,24 +1,20 @@
 <script lang="ts">
-	import type { ProjectId, SpaceId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
-	import type { Space } from '$lib/data/spaces/Space';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { shell } from '$lib/ui/context';
-	import { ALL, noteHref, POMODORO_ENABLED, sectionHref, spacesHref, type Scope, type Section } from '$lib/ui/navigation';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
+	import { ALL, noteHref, type Scope } from '$lib/ui/navigation';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { ownFolders, PLACES } from './places';
 
 	let {
 		query = $bindable(),
-		section = 'notes',
 		scope = ALL,
 		library,
 		onclose,
 		onsearch
 	}: {
 		query: string;
-		section?: Section | 'home';
 		scope?: Scope;
 		library?: 'Archive' | 'Templates';
 		onclose: () => void;
@@ -30,96 +26,38 @@
 	let notes = $state.raw<NoteHeader[]>([]);
 	$effect(() => app.notes.observeNoteHeaders().subscribe((v) => (notes = v)));
 
-	type PathOption = { path: string; href: string; space?: Space; icon?: string };
-	type NoteLeaf = { space: SpaceId; project: ProjectId | null; projectIds: Set<ProjectId>; path: string; norm: string };
+	type PathOption = { path: string; href: string; icon?: string };
 
-	const noteLeaves = $derived.by(() => {
-		const leaves: NoteLeaf[] = [];
-		for (const { space, projects } of vm.uiState.spaces) {
-			const base = `~/notes/${space.name}/`;
-			const projectIds = new Set(projects.map((p) => p.id));
-			leaves.push({
-				space: space.id,
-				project: null,
-				projectIds,
-				path: base + 'Loose/',
-				norm: `notes/${space.name}/loose`.toLowerCase()
-			});
-			for (const project of projects) {
-				leaves.push({
-					space: space.id,
-					project: project.id,
-					projectIds,
-					path: base + project.name + '/',
-					norm: `notes/${space.name}/${project.name}`.toLowerCase()
-				});
-			}
-		}
-		return leaves;
-	});
+	const space = $derived(vm.uiState.space);
+	const own = $derived(ownFolders(space, vm.uiState.projects));
+	const options = $derived<PathOption[]>([
+		...own.map(({ path, href, icon }) => ({ path, href, icon: icon ?? undefined })),
+		// (a search is the bar's other half: Tab)
+		...PLACES.filter((p) => p.name !== 'search').map(({ path, href, icon }) => ({ path, href, icon }))
+	]);
 
-	const currentNoteLeaf = $derived.by(() => {
-		if (section !== 'notes' || !scope.space || (!scope.project && !scope.inbox)) return null;
-		const targetProject = scope.project ?? null;
-		return noteLeaves.find((leaf) => leaf.space === scope.space && leaf.project === targetProject) ?? null;
-	});
+	/** The folders with notes in them, each by its path as it is compared: Loose, then the projects. */
+	const leaves = $derived(own.slice(1).map(({ path }, i) => ({ path, norm: path.slice(2, -1).toLowerCase(), project: vm.uiState.projects[i - 1]?.id ?? null })));
+	const currentLeaf = $derived(scope.project || scope.loose ? leaves.find((l) => l.project === scope.project) : undefined);
 
-	const options = $derived.by(() => {
-		const folders: PathOption[] = [{ path: '~/', href: '/home' }];
-		folders.push({ path: '~/spaces/', href: spacesHref() });
-		for (const { space } of vm.uiState.spaces) {
-			folders.push({ path: '~/spaces/' + space.name + '/', href: spacesHref(space.id), space });
-		}
-		if (POMODORO_ENABLED) folders.push({ path: '~/pomodoro/', href: '/pomodoro' });
-		for (const place of ['profile', 'trash']) {
-			folders.push({ path: `~/${place}/`, href: '/' + place });
-		}
-		for (const sec of ['tasks', 'notes'] as const) {
-			const root = `~/${sec}/`;
-			folders.push({ path: root, href: sectionHref(sec) });
-			for (const { space, projects } of vm.uiState.spaces) {
-				const path = root + space.name + '/';
-				const sc = { space: space.id, project: null };
-				folders.push({ path, space, href: sectionHref(sec, sc) });
-				folders.push({ path: path + 'Loose/', href: sectionHref(sec, { ...sc, inbox: true }) });
-				for (const project of projects) {
-					folders.push({ path: path + project.name + '/', href: sectionHref(sec, { ...sc, project: project.id }) });
-				}
-			}
-		}
-		return folders;
-	});
-
-	function notesInLeaf(leaf: NoteLeaf, filter: string): PathOption[] {
-		const lib = leaf === currentNoteLeaf ? library : undefined;
-		const needle = filter.toLowerCase();
+	/** The notes of [leaf] with [filter] in their title; of the page's own library, for the folder shown. */
+	function notesIn(leaf: (typeof leaves)[number], filter: string): PathOption[] {
+		const lib = leaf === currentLeaf ? library : undefined;
+		const projects = new Set(vm.uiState.projects.map((p) => p.id));
 		return notes
 			.filter((n) => {
-				if (n.space !== leaf.space) return false;
-				if (lib === 'Templates') {
-					if (n.type !== 'template') return false;
-				} else if (lib === 'Archive') {
-					if (n.type !== 'note' || !n.archived) return false;
-				} else if (n.type !== 'note' || n.archived) {
-					return false;
-				}
-				const inLeaf = leaf.project == null ? n.projectId == null || !leaf.projectIds.has(n.projectId) : n.projectId === leaf.project;
-				if (!inLeaf) return false;
-				return (n.title || 'Untitled').toLowerCase().includes(needle);
+				if (lib === 'Templates' ? n.type !== 'template' : n.type !== 'note' || n.archived !== (lib === 'Archive')) return false;
+				const inLeaf = leaf.project == null ? n.projectId == null || !projects.has(n.projectId) : n.projectId === leaf.project;
+				return inLeaf && n.title.toLowerCase().includes(filter);
 			})
-			.sort((a, b) => (a.title || 'Untitled').localeCompare(b.title || 'Untitled'))
-			.map((n) => ({
-				path: leaf.path + (n.title || 'Untitled'),
-				href: noteHref(n.id),
-				icon: n.type === 'template' ? 'template' : 'noteDoc'
-			}));
+			.sort((a, b) => a.title.localeCompare(b.title))
+			.map((n) => ({ path: leaf.path + n.title, href: noteHref(n.id), icon: n.type === 'template' ? 'template' : 'noteDoc' }));
 	}
 
 	const matches = $derived.by(() => {
 		const raw = query.trim();
-		const isPath = raw.startsWith('~') || raw.startsWith('/') || raw.includes('/');
-		const q = raw.toLowerCase().replace(/^~?\//, '').replace(/^task(?=\/|$)/, 'tasks').replace(/\/$/, '');
-		if (q === '~') return options.slice(0, 1);
+		const isPath = raw.startsWith('~') || raw.includes('/');
+		const q = raw.toLowerCase().replace(/^~?\//, '').replace(/^~$/, '').replace(/\/$/, '');
 		const exact = '~/' + (q ? q + '/' : '');
 		const folderMatches = options
 			.filter(({ path }) => path.toLowerCase().includes(q))
@@ -127,10 +65,10 @@
 				|| a.path.split('/').length - b.path.split('/').length);
 		let noteMatches: PathOption[] = [];
 		if (isPath) {
-			const leaf = noteLeaves.find((l) => q === l.norm || q.startsWith(l.norm + '/'));
-			if (leaf) noteMatches = notesInLeaf(leaf, q === leaf.norm ? '' : q.slice(leaf.norm.length + 1));
-		} else if (q && currentNoteLeaf) {
-			noteMatches = notesInLeaf(currentNoteLeaf, q);
+			const leaf = leaves.find((l) => q === l.norm || q.startsWith(l.norm + '/'));
+			if (leaf) noteMatches = notesIn(leaf, q === leaf.norm ? '' : q.slice(leaf.norm.length + 1));
+		} else if (q && currentLeaf) {
+			noteMatches = notesIn(currentLeaf, q);
 		}
 		return [...folderMatches, ...noteMatches].slice(0, 30);
 	});
@@ -173,11 +111,7 @@
 	{#each matches as match, index (match.href)}
 		<button role="option" tabindex="-1" aria-selected={selected === index} id={'folder-' + index}
 			onmousedown={(e) => e.preventDefault()} onclick={() => choose(match.href)}>
-			{#if match.space}
-				<SpaceIcon space={match.space} size={17} />
-			{:else}
-				<Icon name={match.icon ?? (match.href === '/home' ? 'home' : 'folder')} size={17} />
-			{/if}
+			<Icon name={match.icon ?? 'folder'} size={17} />
 			<span>{match.path}</span>
 		</button>
 	{:else}

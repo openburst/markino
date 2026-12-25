@@ -4,7 +4,6 @@ import { languages } from './codeLook';
 import { putAway } from './keptDom';
 import { tables } from './tables';
 import { blocksField, focusEffect, focusField, type LiveHandlers, liveHandlers, reveal, selecting, writable } from './liveState';
-import { caretOffTasks, copyTasksAsTodos, taskField, taskKeys } from './liveTasks';
 import { calloutDecoField, calloutKeys, calloutsField, foldsField, keepCalloutCursor, pasteInCallout } from './liveCallouts';
 import { isPictureSelection, pictureKeys, picturesField, selectPicture } from './livePictures';
 import { asMarkdown, drawnField, keepBlocks } from './liveBlocks';
@@ -13,7 +12,7 @@ import { livePlugin } from './liveLines';
 import { theme } from './liveTheme';
 
 /*
- * Live (ui/notes/LiveMarkdownLook.kt, LiveEmbeds.kt): the note drawn as it is written, in CodeMirror's decorations.
+ * Live: the note drawn as it is written, in CodeMirror's decorations.
  * The text stays the one written; what LiveMarkdown says a line holds is drawn over it: its marks out of sight (faint
  * on the lines with the cursor, while the editor has the focus), a bullet's "•", a to-do's box to tick, a quote's bar,
  * a rule's line. Code blocks keep their editor lines and typography even while locked. Diagrams and formulas are
@@ -22,7 +21,7 @@ import { theme } from './liveTheme';
  * cursor leaves it.
  *
  * Each thing drawn has its module, which this one puts together: liveLines.ts what is in a line, liveBlocks.ts the
- * diagrams, formulas and code, liveCallouts.ts, livePictures.ts, liveTasks.ts, liveLists.ts, and liveTheme.ts how they
+ * diagrams, formulas and code, liveCallouts.ts, livePictures.ts, liveLists.ts, and liveTheme.ts how they
  * look; liveState.ts has what they share.
  *
  * Locked (EditorView.editable false) it is the note's only view to read: no line shows its marks, whatever the
@@ -75,7 +74,6 @@ export function live(handlers: LiveHandlers, menuOpen?: () => boolean): Extensio
 			}
 		}),
 		hiddenField,
-		...(handlers.tasks ? [taskField, caretOffTasks, Prec.high(taskKeys), copyTasksAsTodos] : []),
 		calloutsField,
 		foldsField,
 		calloutDecoField,

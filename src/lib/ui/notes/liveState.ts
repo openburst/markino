@@ -5,7 +5,6 @@ import { noteReferences } from '$lib/logic/notes/markdownBlocks';
 import { imageLineRe } from '$lib/logic/notes/noteImages';
 import type { NoteList } from '$lib/logic/notes/noteLists';
 import type { NotePictures } from './pictures';
-import type { NoteTaskActions } from './noteTasks.svelte';
 import { NO_REFERENCES, type References } from '$lib/logic/notes/markdownInline';
 import { pickedBlock } from './blockPick';
 import { textOf } from './docText';
@@ -19,8 +18,6 @@ import { textOf } from './docText';
 export interface LiveHandlers {
 	/** Opens the list in its panel. */
 	list?(list: NoteList): void;
-	/** The tasks of the note's blocks ("[[ts:<id>|Title]]"), drawn as the tasks themselves; without, their lines as written. */
-	tasks?: NoteTaskActions;
 	/** The note's pictures ("![caption](img/….webp)" on a line of its own), drawn as they are; without, as written. */
 	pictures?: NotePictures | null;
 }

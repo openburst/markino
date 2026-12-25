@@ -1,11 +1,11 @@
 import sqlite3InitModule, { type Database as SqliteDb } from '@sqlite.org/sqlite-wasm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { NoteId, SpaceId } from '$lib/data/ids';
+import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import { NOTE_HEADER_SELECT, insertNote, updateNote, deleteNote } from '$lib/data/local/codecs';
-import { SETUP, TABLES } from '$lib/data/local/schema.generated';
-import { addFunctions, dropSearchIndex, indexNotes, prepareSearchIndex, setUpWebSchema } from '$lib/data/local/webSchema';
+import { prepare } from '$lib/data/local/schema';
+import { dropSearchIndex, indexNotes, prepareSearchIndex, setUpWebSchema } from '$lib/data/local/webSchema';
 import { first } from '$lib/data/Flow';
 import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectRepository';
 import { dayClock } from '$lib/data/time/Clock';
@@ -22,17 +22,11 @@ const sqlite3 = await sqlite3InitModule();
 
 function open(): SqliteDb {
 	const sql = new sqlite3.oo1.DB(':memory:');
-	addFunctions(sql);
-	for (const t of TABLES) {
-		sql.exec(t.create);
-		for (const i of t.indices) sql.exec(i);
-	}
-	for (const q of SETUP) sql.exec(q);
+	prepare(sql);
 	return sql;
 }
 
 const HOME = 'space-home' as SpaceId;
-const WORK = 'space-work' as SpaceId;
 
 let n = 0;
 function note(over: Partial<Note>): Note {
@@ -54,7 +48,7 @@ function note(over: Partial<Note>): Note {
 
 const NOTES: Note[] = [
 	note({ title: 'Budget review', body: 'The yearly budget, line by line.\n\n- [ ] check the totals\n- [x] ask Anna' }),
-	note({ title: 'Città', body: 'Perché il TRAM è in ritardo?', space: WORK }),
+	note({ title: 'Città', body: 'Perché il TRAM è in ritardo?' }),
 	note({ title: 'Recipes', body: 'Flour, water, salt. #cooking', tags: ['cooking', 'home made'] }),
 	note({ title: 'Code', body: '```\n- [ ] not a to-do\n```\nBudgeting in code.' }),
 	note({ title: 'Old budget', body: 'Archived budget notes.', archived: true }),
@@ -68,10 +62,10 @@ let sql: SqliteDb;
 let store: LocalStore;
 let notes: SqliteNoteRepository;
 
-/** What Search.kt finds among [all], in the order the search gives. */
-function expected(all: Note[], words: string[], space: SpaceId | null = null): string[] {
+/** What a search finds among [all], in the order it gives. */
+function expected(all: Note[], words: string[]): string[] {
 	return all
-		.filter((x) => x.type !== 'template' && (space == null || x.space === space) && hits(words, `${x.title} ${x.body} ${x.tags.map((t) => '#' + t).join(' ')}`))
+		.filter((x) => x.type !== 'template' && hits(words, `${x.title} ${x.body} ${x.tags.map((t) => '#' + t).join(' ')}`))
 		.sort((a, b) => Number(a.archived) - Number(b.archived))
 		.map((x) => x.id);
 }
@@ -113,14 +107,6 @@ describe('note headers', () => {
 		expect(plan("SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id")).toMatch(
 			/COVERING INDEX web_notes_(list|by_position)/
 		);
-		expect(plan('SELECT space_id, project_id, COUNT(*) FROM tasks WHERE done = 0 GROUP BY space_id, project_id')).toMatch(/COVERING INDEX web_tasks_open/);
-	});
-
-	it('leave the search index of before 20 December behind: a database that has it loses it', () => {
-		const indices = () => sql.selectValues("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'web_notes_%' ORDER BY name");
-		sql.exec('CREATE INDEX `web_notes_found` ON `notes` (`archived`, `pinned` DESC, `position`, `type`, `space_id`, `project_id`, `id`)');
-		setUpWebSchema(sql);
-		expect(indices()).toEqual(['web_notes_by_position', 'web_notes_list']);
 	});
 
 	it('keep the start of a text as it changes', async () => {
@@ -135,11 +121,12 @@ describe('note headers', () => {
 		expect(sql.selectValue('SELECT COUNT(*) FROM web_note_previews')).toBe(sql.selectValue('SELECT COUNT(*) FROM notes'));
 	});
 
-	it('count what the sidebar shows: out of the archive, templates aside', async () => {
+	it('count what the folders show: out of the archive, templates aside', async () => {
+		const thesis = 'project-thesis' as ProjectId;
+		await store.write(updateNote({ ...NOTES[1], projectId: thesis }));
 		const counts = await first(notes.observeNoteCounts());
-		const total = (space?: SpaceId) => counts.filter((c) => !space || c.space === space).reduce((s, c) => s + c.count, 0);
-		expect(total()).toBe(7);
-		expect(total(WORK)).toBe(1);
+		expect(counts.reduce((s, c) => s + c.count, 0)).toBe(7);
+		expect(counts.find((c) => c.project === thesis)?.count).toBe(1);
 	});
 });
 
@@ -171,27 +158,26 @@ describe('a to-do ticked', () => {
 });
 
 describe('search', () => {
-	const cases: [string, string[], SpaceId | null][] = [
-		['a word', ['budget'], null],
-		['inside a word', ['udge'], null],
-		['in any case, with accents', ['città'], null],
-		['in another word of the text', ['tram'], null],
-		['two words', ['budget', 'pinned'], null],
-		['a tag not written in the text', ['#home'], null],
-		['a tag by its name', ['cooking'], null],
-		['a short word, read in the texts', ['ab'], null],
-		['in a space', ['perché'], WORK],
-		['nothing', ['zzz'], null]
+	const cases: [string, string[]][] = [
+		['a word', ['budget']],
+		['inside a word', ['udge']],
+		['in any case, with accents', ['città']],
+		['in another word of the text', ['tram']],
+		['two words', ['budget', 'pinned']],
+		['a tag not written in the text', ['#home']],
+		['a tag by its name', ['cooking']],
+		['a short word, read in the texts', ['ab']],
+		['nothing', ['zzz']]
 	];
-	for (const [what, words, space] of cases) {
+	for (const [what, words] of cases) {
 		it(`finds what Search.kt finds: ${what}`, async () => {
-			const found = await notes.search(words, space, 40);
-			expect(found.map((h) => h.id)).toEqual(expected(NOTES, words, space));
+			const found = await notes.search(words, 40);
+			expect(found.map((h) => h.id)).toEqual(expected(NOTES, words));
 		});
 	}
 
 	it('finds every note with no words, archived last, regardless of pin state', async () => {
-		const found = await notes.search([], null, 40);
+		const found = await notes.search([], 40);
 		expect(found.map((h) => h.id)).toEqual(expected(NOTES, []));
 		expect(found[0].id).toBe(NOTES[0].id);
 		expect(found.find((hit) => hit.id === NOTES[5].id)?.pinned).toBe(true);
@@ -199,36 +185,36 @@ describe('search', () => {
 	});
 
 	it('shows where a word is in the text', async () => {
-		const [hit] = await notes.search(['yearly'], null, 40);
+		const [hit] = await notes.search(['yearly'], 40);
 		expect(hit.snippet?.text).toBe('The yearly budget, line by line.');
 		expect(hit.snippet?.marks).toEqual([[4, 10]]);
-		const [title] = await notes.search(['recipes'], null, 40);
+		const [title] = await notes.search(['recipes'], 40);
 		expect(title.snippet).toBeNull();
 	});
 
 	it('keeps up with changes to the notes', async () => {
 		const changed = { ...NOTES[1], body: 'Il tram è arrivato: nessun ritardo.' };
 		await store.write(updateNote(changed));
-		expect((await notes.search(['arrivato'], null, 40)).map((h) => h.id)).toEqual([changed.id]);
-		expect(await notes.search(['perché'], null, 40)).toEqual([]);
+		expect((await notes.search(['arrivato'], 40)).map((h) => h.id)).toEqual([changed.id]);
+		expect(await notes.search(['perché'], 40)).toEqual([]);
 		// a note replaced (a restore writes INSERT OR REPLACE) leaves no trace of its old text
 		await store.write(insertNote({ ...NOTES[2], body: 'Bread only.' }, 2));
-		expect(await notes.search(['flour'], null, 40)).toEqual([]);
-		expect((await notes.search(['bread'], null, 40)).map((h) => h.id)).toEqual([NOTES[2].id]);
+		expect(await notes.search(['flour'], 40)).toEqual([]);
+		expect((await notes.search(['bread'], 40)).map((h) => h.id)).toEqual([NOTES[2].id]);
 		await store.write(deleteNote(NOTES[0].id));
-		expect((await notes.search(['yearly'], null, 40)).length).toBe(0);
+		expect((await notes.search(['yearly'], 40)).length).toBe(0);
 	});
 
 	it('reads the texts while the index is made again (after a restore)', async () => {
 		dropSearchIndex(sql);
 		expect(prepareSearchIndex(sql)).toBe(true);
 		// empty, not yet complete: the texts are read
-		expect((await notes.search(['udge'], null, 40)).map((h) => h.id)).toEqual(expected(NOTES, ['udge']));
+		expect((await notes.search(['udge'], 40)).map((h) => h.id)).toEqual(expected(NOTES, ['udge']));
 		let after: number | null = 0;
 		while ((after = indexNotes(sql, after, 1000)) != null) {
 			// all in one go here
 		}
-		expect((await notes.search(['udge'], null, 40)).map((h) => h.id)).toEqual(expected(NOTES, ['udge']));
+		expect((await notes.search(['udge'], 40)).map((h) => h.id)).toEqual(expected(NOTES, ['udge']));
 	});
 });
 
@@ -238,10 +224,9 @@ describe('what the web keeps beside the notes', () => {
 		expect(Number(sql.selectValue("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'trigger'"))).toBeGreaterThan(0);
 	});
 
-	it('follows a note given a new id, as the sync gives one: its start, its search and its tags go with it', async () => {
+	it('follows a note given a new id, with everything beside it: its start, its search and its tags go with it', async () => {
 		const old = NOTES[0].id;
 		const id = 'note-renamed' as NoteId;
-		// what SqliteSyncStore.changeNoteId does, in its order
 		await store.write(
 			[
 				['notes', 'id'],
@@ -254,23 +239,16 @@ describe('what the web keeps beside the notes', () => {
 		const headers = new Map((await store.noteHeaders.current()).map((h) => [h.id, h]));
 		expect(headers.has(old)).toBe(false);
 		expect(headers.get(id)!.preview).toBe(NOTES[0].body);
-		expect((await notes.search(['yearly'], null, 40)).map((h) => h.id)).toEqual([id]);
+		expect((await notes.search(['yearly'], 40)).map((h) => h.id)).toEqual([id]);
 		expect(sql.selectValue('SELECT COUNT(*) FROM web_note_previews WHERE note_id = ?', [old])).toBe(0);
 	});
 
-	it('lists a note under the #tags written in it, also one that arrives with only its own (the sync, a backup)', async () => {
+	it('lists a note under the #tags written in it, also one that arrives with only its own (a backup)', async () => {
 		const synced = note({ title: 'From the phone', body: 'An #idea, and #home made bread.', tags: ['kept'] });
 		await store.write(insertNote(synced, 30));
 		const header = (await store.noteHeaders.current()).find((h) => h.id === synced.id)!;
 		expect(header.tags).toEqual(['kept']);
 		expect(header.filterTags).toEqual(['kept', 'idea', 'home']);
-		// a database from before them gets them once, as it opens
-		sql.exec('DELETE FROM note_filter_tags');
-		sql.exec("DELETE FROM web_meta WHERE key = 'filter_tags'");
-		setUpWebSchema(sql);
-		expect(sql.selectValues('SELECT tag FROM note_filter_tags WHERE note_id = ? ORDER BY position', [synced.id])).toEqual(['kept', 'idea', 'home']);
-		expect(sql.selectValues('SELECT tag FROM note_tags WHERE note_id = ? ORDER BY position', [synced.id])).toEqual(['kept']);
-		expect(sql.selectValues('SELECT tag FROM note_filter_tags WHERE note_id = ? ORDER BY position', [NOTES[2].id])).toEqual(['cooking', 'home made']);
 	});
 
 	it('changes a start with the text, and empties it with the text', async () => {
@@ -281,12 +259,12 @@ describe('what the web keeps beside the notes', () => {
 		await store.write([{ sql: 'DELETE FROM note_bodies WHERE note_id = ?', bind: [NOTES[3].id] }]);
 		h = (await store.noteHeaders.current()).find((x) => x.id === NOTES[3].id)!;
 		expect(h.preview).toBe('');
-		expect(await notes.search(['budgeting'], null, 40)).toEqual([]);
+		expect(await notes.search(['budgeting'], 40)).toEqual([]);
 	});
 });
 
-describe('templates (NoteTemplateTest.kt)', () => {
-	it('saving a template copies the note without moving it or its tasks', async () => {
+describe('templates', () => {
+	it('saving a template copies the note without moving it', async () => {
 		const source = { ...NOTES[2], projectId: null, pinned: true };
 		await store.write(updateNote(source));
 		const template = (await notes.saveAsTemplate(source.id))!;
@@ -301,7 +279,7 @@ describe('templates (NoteTemplateTest.kt)', () => {
 	});
 
 	it('using a template writes the day in place of its date shortcuts, and each use is a note of its own', async () => {
-		const template = (await notes.add({ space: WORK, title: 'Meeting @date', body: 'Started @datetime\n\n- [ ] Minutes #work', pinned: false, projectId: null, type: 'template', archived: false, tags: ['work'] }))!;
+		const template = (await notes.add({ space: HOME, title: 'Meeting @date', body: 'Started @datetime\n\n- [ ] Minutes #work', pinned: false, projectId: null, type: 'template', archived: false, tags: ['work'] }))!;
 		const first = (await notes.useTemplate(template.id))!;
 		const second = (await notes.useTemplate(template.id))!;
 		const day = '1970-01-01'.length; // a date is written as yyyy-mm-dd
@@ -310,14 +288,14 @@ describe('templates (NoteTemplateTest.kt)', () => {
 		expect(first.title).toMatch(/^Meeting \d{4}-\d{2}-\d{2}$/);
 		expect(first.title.length).toBe('Meeting '.length + day);
 		expect(first.body).toMatch(/^Started \d{4}-\d{2}-\d{2} \d{2}:\d{2}\n\n- \[ \] Minutes #work$/);
-		expect(first.space).toBe(WORK);
+		expect(first.space).toBe(HOME);
 		expect(first.tags).toEqual(['work']);
 		expect((await store.readNote(template.id))!.title).toBe('Meeting @date');
 		expect(await notes.useTemplate(first.id)).toBeNull();
 		// templates aren't counted, nor found, as notes
 		const counts = await first_(notes.observeNoteCounts());
 		expect(counts.reduce((s, c) => s + c.count, 0)).toBe(sql.selectValue("SELECT COUNT(*) FROM notes WHERE archived = 0 AND type != 'template'"));
-		expect((await notes.search(['minutes'], null, 40)).map((h) => h.id).sort()).toEqual([first.id, second.id].sort());
+		expect((await notes.search(['minutes'], 40)).map((h) => h.id).sort()).toEqual([first.id, second.id].sort());
 	});
 });
 
@@ -338,7 +316,7 @@ describe('a note changed by two at once', () => {
 
 	it('leaves alone what the page writing it has not touched: its pin, its project, its archive, its tags', async () => {
 		const seen = await read(NOTES[2].id);
-		await notes.setPinned(seen.id, true);
+		sql.exec("UPDATE notes SET pinned = 1 WHERE id = '" + seen.id + "'");
 		await notes.archive(seen.id, true);
 		await store.write(updateNote({ ...(await read(seen.id)), tags: ['cooking', 'bread'], title: 'Bread' }));
 		await notes.update({ ...seen, body: `${seen.body}\nBake it.` }, seen);
@@ -354,7 +332,7 @@ describe('a note changed by two at once', () => {
 
 	it('writes nothing at all while the note is not the one seen, and nothing for one deleted', async () => {
 		const seen = await read(NOTES[0].id);
-		await notes.setPinned(seen.id, true);
+		sql.exec("UPDATE notes SET pinned = 1 WHERE id = '" + seen.id + "'");
 		const refused = await store.write([...updateNote({ ...seen, title: 'Old', tags: ['x'], body: 'Old' }, 5, seen)]);
 		expect(refused.changes).toBe(0);
 		expect(await read(seen.id)).toEqual({ ...seen, pinned: true });

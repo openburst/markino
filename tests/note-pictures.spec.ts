@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, noteText, openNewNote, pasteIn, setNote } from './helpers';
+import { lockNote, noteText, openNewNote, pasteIn, setNote, SPACE, welcome } from './helpers';
 
 /* The captions of a note's pictures, their place under the items of a list, and the files they are saved in. */
 
@@ -24,7 +24,7 @@ async function pastePicture(page: Page, colour = '#c03', w = 300, h = 120) {
 
 const pictures = (page: Page) => page.locator('.cm-live-picture');
 
-async function saveAs(page: Page, what: 'Save as Markdown' | 'Save as .pallino') {
+async function saveAs(page: Page, what: 'Save as Markdown') {
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	const down = page.waitForEvent('download');
 	await page.getByRole('menuitem', { name: what }).click();
@@ -144,7 +144,7 @@ test.describe('A note saved as a file', () => {
 		const grip = page.getByRole('slider', { name: 'Picture width' }).last();
 		await pictures(page).last().locator('img').click();
 		await grip.press('Home');
-		await expect.poll(() => noteText(page)).toContain('![](img/#b.webp) <!-- pallino: width=20% -->');
+		await expect.poll(() => noteText(page)).toContain('![](img/#b.webp) <!-- markino: width=20% -->');
 
 		const markdown = await saveAs(page, 'Save as Markdown');
 		expect(markdown.name).toMatch(/\.zip$/);
@@ -153,27 +153,20 @@ test.describe('A note saved as a file', () => {
 		expect(names.filter((n) => n.endsWith('.md'))).toHaveLength(1);
 		expect(names.filter((n) => /^img\/[0-9a-f]{64}\.webp$/.test(n))).toHaveLength(2);
 		const text = strFromU8(files[names.find((n) => n.endsWith('.md'))!]);
-		// standard Markdown: the caption and the path, without what only Pallino reads
+		// standard Markdown: the caption and the path, without what only Markino reads
 		expect(text).toMatch(/- first\n {2}!\[The bridge\]\(img\/[0-9a-f]{64}\.webp\)/);
 		expect(text).not.toContain('<!--');
 		for (const [, path] of text.matchAll(/\]\((img\/[^)]+)\)/g)) expect(files[path].length).toBeGreaterThan(20);
 
-		const pallino = await saveAs(page, 'Save as .pallino');
-		const own = unzipSync(pallino.bytes);
-		const ownText = strFromU8(own[Object.keys(own).find((n) => n.endsWith('.pallino'))!]);
-		expect(ownText).toContain('<!-- pallino: width=20% -->');
-
-		// given back to a Pallino that has nothing of it
-		await page.goto('/profile');
+		// given back to a Markino that has nothing of it
+		await page.goto('/settings');
 		await page.getByRole('button', { name: 'Erase everything' }).click();
 		await page.getByRole('button', { name: 'Erase', exact: true }).click();
-		const welcome = page.getByRole('dialog', { name: 'Welcome to Pallino' });
-		await expect(welcome).toBeVisible();
-		await welcome.getByLabel('First name').fill('Gabriele');
-		await welcome.getByLabel('Last name').fill('Groppo');
-		await welcome.getByRole('button', { name: 'Start empty' }).click();
-		await expect(welcome).toBeHidden();
-		await page.goto('/profile');
+		await expect(welcome(page)).toBeVisible();
+		await welcome(page).getByLabel('Name your space').fill(SPACE);
+		await welcome(page).getByRole('button', { name: 'Start empty' }).click();
+		await expect(welcome(page)).toBeHidden();
+		await page.goto('/settings');
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('button', { name: 'Import notes…' }).click();
 		await (await chooser).setFiles({ name: markdown.name, mimeType: 'application/zip', buffer: markdown.bytes });

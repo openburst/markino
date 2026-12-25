@@ -3,7 +3,7 @@
 	import Icon from './Icon.svelte';
 
 	/** The ⋯ of a header: where else the page leads, or what else it does, in a list that drops under it. */
-	let { items, label: name, align }: { items: { label: string; icon: string; href?: string; onclick?: () => void }[]; label?: string; align?: 'trigger' } = $props();
+	let { items, label: name, align }: { items: { label: string; icon: string; href?: string; danger?: boolean; onclick?: () => void }[]; label?: string; align?: 'trigger' } = $props();
 
 	let open = $state(false);
 	const label = $derived(name ?? `More: ${items.map((i) => i.label.toLowerCase()).join(', ')}`);
@@ -27,6 +27,7 @@
 				{:else}
 					<button
 						role="menuitem"
+						class:danger={item.danger}
 						onclick={() => {
 							open = false;
 							item.onclick?.();
@@ -105,5 +106,9 @@
 	}
 	.menu :global(.ico) {
 		color: var(--muted);
+	}
+	.menu .danger,
+	.menu .danger :global(.ico) {
+		color: var(--danger);
 	}
 </style>

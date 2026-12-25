@@ -1,9 +1,8 @@
 /**
- * How Notes shows a space's notes of all its projects: as folders (its inbox, then each project) or every note
- * together. A way of looking, kept in this browser like the sidebar: neither in backups nor on Pallino Cloud. Folders
- * the first time.
+ * How the space shows its notes: as folders (Loose, then each project) or every note together. A way of looking, kept in
+ * this browser and not in backups. Folders the first time.
  */
-const KEY = 'pallino.notesFolders';
+const KEY = 'markino.notesFolders';
 
 function read(): boolean {
 	try {

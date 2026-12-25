@@ -73,12 +73,12 @@
 		font-weight: 500;
 	}
 	.undo {
-		color: #b9cbf3;
+		color: color-mix(in srgb, var(--main) 40%, white);
 	}
 	button:hover {
 		background: rgba(255, 255, 255, 0.1);
 	}
-	/* at the top, as on Android: the bottom has the navigation and the + */
+	/* at the top: the bottom has the + */
 	@media (max-width: 860px) {
 		.toasts {
 			bottom: auto;

@@ -1,7 +1,7 @@
 import type { Callout } from './markdownBlocks';
 
 /*
- * How a callout looks ("> [!TIP] Title"), as on the phone (ui/notes/CalloutBlock.kt): GitHub's five kinds, Obsidian's
+ * How a callout looks ("> [!TIP] Title"): GitHub's five kinds, Obsidian's
  * others under their names, any other as a note. The colours are in MarkdownBlock.svelte and NoteHtml.ts, one class
  * per tone.
  */

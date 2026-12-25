@@ -1,13 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import type { Space } from '$lib/data/spaces/Space';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { Crumb } from './crumbs';
 
 	/**
-	 * Over a note, which takes a phone's whole screen (ui/notes/NotesScreen.kt): the way back, the folder it is in, and at
+	 * Over a note, which takes a phone's whole screen: the way back, the folder it is in, and at
 	 * the right what is done to it ([actions]).
 	 */
 	let { folder, space, label, title, onback, actions }: {
@@ -22,11 +20,11 @@
 	const name = $derived(folder.kind === 'library' && space ? `${space.name} · ${folder.name}` : folder.name);
 </script>
 
-<header class="path-bar" style={space ? spaceStyle(space) : undefined}>
+<header class="path-bar">
 	{#if onback}<button class="back" aria-label="Back to notes" onclick={onback}><Icon name="back" size={21} /></button>{/if}
 	<nav aria-label={label}>
 		<a href={folder.href}>
-			{#if space}<SpaceIcon {space} size={15} />{:else}<Icon name="notes" size={16} />{/if}
+			<Icon name={folder.icon ?? 'notes'} size={16} />
 			<span>{name}</span>
 		</a>
 		<span class="visually-hidden" aria-current="location">{title}</span>
@@ -70,7 +68,7 @@
 		padding: 0 14px 0 12px;
 		border-radius: 999px;
 		background: var(--chip);
-		color: var(--ink);
+		color: var(--text);
 		font-size: 14px;
 		font-weight: 600;
 		text-decoration: none;

@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string | number">
-	/** A filter's choices as chips, the chosen one filled (Chips.kt, FilterChoices): what can be chosen is all in sight. */
+	/** A filter's choices as chips, the chosen one filled: what can be chosen is all in sight. */
 	let { title, choices, value, onpick }: { title: string; choices: { value: T; label: string }[]; value: T; onpick: (v: T) => void } = $props();
 	const id = $props.id();
 </script>
@@ -43,9 +43,9 @@
 		background: var(--chip);
 	}
 	button[aria-checked='true'] {
-		background: var(--pick, var(--accent));
-		border-color: var(--pick, var(--accent));
-		color: var(--on-pick, var(--on-accent));
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
 	}
 	@media (max-width: 860px) {
 		button {

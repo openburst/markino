@@ -3,7 +3,7 @@ import type { ChangeHint } from './protocol';
 import type { Database } from './Database';
 
 /**
- * A query that runs again when one of its [tables] is written (the equivalent of a Room DAO's Flow). A burst of
+ * A query that runs again when one of its [tables] is written. A burst of
  * writes reloads once; with [patch], a write that says which rows it changed reloads those rows alone (typing in a
  * note doesn't read every note again). It keeps its last value, so a screen that comes back has it at once.
  */
@@ -89,7 +89,7 @@ export class LiveQuery<T> implements Flow<T> {
 					this.value = next;
 					this.loaded = true;
 				} catch (e) {
-					console.error('Pallino: a query failed', e);
+					console.error('Markino: a query failed', e);
 				}
 				for (const c of this.collectors) c(this.value as T);
 			} while (this.dirty);

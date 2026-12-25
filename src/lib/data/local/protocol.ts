@@ -1,7 +1,7 @@
 /*
- * What the page and the database worker say to each other. One worker opens SQLite (docs/WEB.md §3): queries come
+ * What the page and the database worker say to each other. One worker opens SQLite: queries come
  * as messages, writes are transactions, and after each transaction the worker says which tables it touched, so the
- * observed queries run again (what Room's InvalidationTracker does for the app's Flows).
+ * observed queries run again.
  */
 
 export type SqlValue = string | number | null | Uint8Array;
@@ -31,9 +31,7 @@ export type Request =
 	| { op: 'open' }
 	| { op: 'query'; sql: string; bind?: SqlValue[] }
 	| { op: 'tx'; statements: Statement[]; hints?: ChangeHint[] }
-	| { op: 'export' }
-	/** A call of the sync's store (SqliteSyncStore), run in the worker as one transaction. */
-	| { op: 'sync'; call: string; args: unknown[] };
+	| { op: 'export' };
 
 export interface QueryResult {
 	columns: string[];

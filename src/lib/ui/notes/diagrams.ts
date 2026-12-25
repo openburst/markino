@@ -1,8 +1,7 @@
 /*
- * A note's diagrams (```mermaid) drawn by Mermaid, as the phone draws them (docs/DIAGRAMS.md of the Android app, the
- * contract of the two): the same file of the same version, with the same options and the page's colours.
+ * A note's diagrams (```mermaid) drawn by Mermaid, in the page's colours.
  *
- * A diagram is text anyone sharing a space can write, so Mermaid never works in the app's page. It runs in a frame of
+ * A diagram is text that can come from anyone (a note imported), so Mermaid never works in the app's page. It runs in a frame of
  * its own, made at the first diagram, whose Content Security Policy allows that one script, by what is in it, and
  * nothing from the network: a picture on the web in a diagram isn't asked for, styles written in it stay in there.
  * Mermaid is in its strict mode (no scripts, no clicks, labels sanitized). What comes out is shown as a picture (an
@@ -11,7 +10,7 @@
 import { ENGINE_SHA256 } from '$lib/logic/notes/diagrams';
 import { hexOf, themeOf, type DiagramLook } from '$lib/logic/notes/diagramTheme';
 
-/** Mermaid as published on npm (static/diagrams): the phone's file. */
+/** Mermaid as published on npm (static/diagrams). */
 const ENGINE = '/diagrams/mermaid-11.17.2.min.js';
 
 /** What drawing a diagram gave: a picture, [width] × [height] CSS pixels at its own size, or why it can't be drawn. */
@@ -174,7 +173,7 @@ async function drawNow(key: string, source: string, look: DiagramLook): Promise<
 	if (!e) return UNAVAILABLE;
 	try {
 		e.mermaid.initialize({ ...BASE, themeVariables: themeOf(look) });
-		const drawn = await within(DRAW_MS, e.mermaid.render(`pallino-diagram-${++drawings}`, source, e.work));
+		const drawn = await within(DRAW_MS, e.mermaid.render(`markino-diagram-${++drawings}`, source, e.work));
 		if (!drawn) {
 			// stuck on it (or the tab is in the background): a new frame for the next one
 			drop();
@@ -247,11 +246,9 @@ export function lookOf(node: HTMLElement): DiagramLook {
 	return look;
 }
 
-/** Calls [changed] when the colours [node] is on may have changed: the theme, the note's space. */
+/** Calls [changed] when the colours [node] is on may have changed: the theme. */
 export function watchLook(node: HTMLElement, changed: () => void): () => void {
 	const watch = new MutationObserver(changed);
 	watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-app-theme'] });
-	const space = node.closest('[style*="--main"]');
-	if (space) watch.observe(space, { attributes: true, attributeFilter: ['style'] });
 	return () => watch.disconnect();
 }

@@ -7,7 +7,6 @@ import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type T
 import type { FormatCommand, FormatState } from './codemirror';
 import type { LiveHandlers } from './liveState';
 import type { SlashAction } from './slashMenu';
-import type { NoteTaskActions } from './noteTasks.svelte';
 import { providePictures } from './pictures';
 
 /** What a page asks of its note editor (NoteEditor's own methods). */
@@ -24,23 +23,17 @@ export interface NoteWritingOptions {
 	editor: () => NoteEditorHandle | undefined;
 	/** The text as it is now. */
 	text: () => string;
-	/** The space whose pictures the note shows, and whose name a template of another space is said with. */
-	space: () => string | null;
-	spaceName: (id: string) => string | undefined;
 	/** Whether a picture that has finished saving still goes in the text (the editor may have closed meanwhile). */
 	canInsert?: () => boolean;
 	/** Whether the cursor was in the text: a list's panel puts it back there when it closes. */
 	writingNow?: () => boolean;
-	/** The tasks of the note's blocks: only a saved note has them. */
-	tasks?: NoteTaskActions;
 	toast: (message: string, undo?: () => void) => void;
 }
 
 /**
- * How a note is written, the same wherever its editor is: on its page and in Add. The "@" shortcuts (the dates and the
- * templates, ui/NoteShortcuts.kt), what the cursor is in for the bar (FormatBar), pictures chosen, pasted or dropped,
- * and the panel a list opens in (ListPanel, drawn by NoteWritingPanels). A page lays these out as it wants; the
- * mechanics are these alone.
+ * How a note is written: the "@" shortcuts (the dates and the templates), what the cursor is in for the bar (FormatBar), pictures chosen, pasted or dropped,
+ * and the panel a list opens in (ListPanel, drawn by NoteWritingPanels). The page lays these out; the mechanics are
+ * these alone.
  */
 export class NoteWriting {
 	/** What the cursor is in, for the bar. */
@@ -63,21 +56,20 @@ export class NoteWriting {
 				this.listFromWriting = o.writingNow?.() ?? true;
 				this.listPanel = list;
 			},
-			tasks: o.tasks,
-			pictures: providePictures(o.app, o.space)
+			pictures: providePictures(o.app)
 		};
 	}
 
 	/** Keeps the templates "@" offers while the note is being written; the function returned stops. */
 	watchTemplates(): () => void {
 		return this.o.app.notes.observeNoteHeaders().subscribe((all) => {
-			this.templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
+			this.templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, hasText: n.preview.trim() !== '' }));
 		});
 	}
 
 	/** The cursor moved: [before] is its line up to it (null with a selection), [head] where it is. */
 	onCursor = (before: string | null, head: number) => {
-		const found = before == null ? null : noteShortcuts(before, this.templates, this.o.spaceName);
+		const found = before == null ? null : noteShortcuts(before, this.templates);
 		this.shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
 	};
 
@@ -111,7 +103,7 @@ export class NoteWriting {
 		...more
 	];
 
-	/** Each picture on its own line where the cursor is (NotesScreen.kt, pickPicture). */
+	/** Each picture on its own line where the cursor is. */
 	addPictures = async (files: File[]) => {
 		const target = this.o.editor();
 		if (this.adding || !target) return;

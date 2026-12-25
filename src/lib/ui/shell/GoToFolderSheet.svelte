@@ -3,25 +3,22 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
-	import type { Section } from '$lib/ui/navigation';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import FolderGlyph from './FolderGlyph.svelte';
 	import { goTo } from './places';
 	import PlaceTile from './PlaceTile.svelte';
 
 	/**
-	 * A phone's way to any folder (ui/workspace/WorkspaceBar.kt, GoToFolderSheet): Pallino's places as tiles, the user's
-	 * folders in their space's colour, filtered by what is typed. The keyboard waits for a tap on the field: most of the
+	 * A phone's way to any folder: the user's folders and the app's places as tiles, filtered by what is typed. The keyboard waits for a tap on the field: most of the
 	 * time a tile or a folder is what is wanted; [typing] (Alt L) has it there at once.
 	 */
-	let { open, section, typing = false, onclose }: { open: boolean; section?: Section; typing?: boolean; onclose: () => void } = $props();
+	let { open, typing = false, onclose }: { open: boolean; typing?: boolean; onclose: () => void } = $props();
 	const { vm } = shell();
 
 	let query = $state('');
 	$effect(() => {
 		if (open) query = '';
 	});
-	const found = $derived(goTo(vm.uiState.spaces, section, query));
+	const found = $derived(goTo(vm.uiState.space, vm.uiState.projects, query));
 
 	function go(href: string) {
 		onclose();
@@ -31,10 +28,10 @@
 
 {#snippet places()}
 	{#if found.places.length}
-		<h2>Pallino</h2>
+		<h2>Markino</h2>
 		<ul class="places">
 			{#each found.places as p (p.path)}
-				<li><button aria-label={p.path} onclick={() => go(p.href)}><PlaceTile place={p} size={30} /><span>{p.name || '~'}</span></button></li>
+				<li><button aria-label={p.path} onclick={() => go(p.href)}><PlaceTile place={p} size={30} /><span>{p.name}</span></button></li>
 			{/each}
 		</ul>
 	{/if}
@@ -46,8 +43,8 @@
 		<ul>
 			{#each found.own as f (f.path)}
 				<li>
-					<button class="folder-row" class:inside={f.icon} style={spaceStyle(f.space)} aria-label={f.path} onclick={() => go(f.href)}>
-						<FolderGlyph space={f.icon ? undefined : f.space} icon={f.icon ?? ''} />
+					<button class="folder-row" class:inside={f.icon} aria-label={f.path} onclick={() => go(f.href)}>
+						<FolderGlyph icon={f.icon ?? ''} />
 						<strong>{f.name}</strong><small>{f.parent}</small>
 					</button>
 				</li>
@@ -139,7 +136,7 @@
 		text-align: left;
 	}
 	.folder-row.inside { padding-left: 24px; }
-	strong { flex: 1; min-width: 5ch; color: var(--ink); font-size: 15px; font-weight: 600; }
+	strong { flex: 1; min-width: 5ch; color: var(--text); font-size: 15px; font-weight: 600; }
 	small { flex: 0 1 auto; color: var(--muted); font: 11.5px var(--code-font); letter-spacing: -.02em; }
 	strong, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	p { margin: 16px 0 10px; color: var(--muted); font-size: 14px; }

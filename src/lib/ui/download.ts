@@ -13,5 +13,5 @@ export function download(name: string, data: string | Uint8Array, type = 'applic
 
 /** What is said of the pictures ([missing]) a saved file goes without. */
 export function withoutPictures(missing: number): string {
-	return missing === 1 ? 'without a picture that couldn’t be downloaded' : `without ${missing} pictures that couldn’t be downloaded`;
+	return missing === 1 ? 'without a picture that isn’t in this browser' : `without ${missing} pictures that aren’t in this browser`;
 }

@@ -6,7 +6,7 @@
 	import { tick } from 'svelte';
 
 	/**
-	 * The panel of a list of a note (ui/notes/ListPanel.kt), coming down from the top of the note: its items in a row
+	 * The panel of a list of a note, coming down from the top of the note: its items in a row
 	 * each, to tick and to move by their handle with the items under them (↑ and ↓ on the handle too), and for its to-dos Uncheck all and Checked to the bottom, which keeps the ticked ones there from
 	 * then on (the list's DONE_LAST line). Closing it (its tick, Esc, a click under it) gives the items as they are now,
 	 * and whether they keep the ticked at the bottom ([ondone]). Loaded when a list is opened.
@@ -275,11 +275,11 @@
 	/* Done: the accent with its own colour on it (in the dark the accent is light, and white on it can't be seen) */
 	.round.strong {
 		border-color: transparent;
-		background: var(--accent, var(--main));
-		color: var(--on-accent, #fff);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	.round.strong:hover {
-		background: color-mix(in srgb, var(--accent, var(--main)) 85%, var(--on-accent, #fff));
+		background: color-mix(in srgb, var(--accent) 85%, var(--on-accent));
 	}
 	.body {
 		min-height: 0;
@@ -380,11 +380,11 @@
 	}
 	.pill.on {
 		border-color: transparent;
-		background: var(--accent, var(--main));
-		color: var(--on-accent, #fff);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	.pill.on:hover {
-		background: color-mix(in srgb, var(--accent, var(--main)) 85%, var(--on-accent, #fff));
+		background: color-mix(in srgb, var(--accent) 85%, var(--on-accent));
 	}
 	.pill {
 		display: inline-flex;

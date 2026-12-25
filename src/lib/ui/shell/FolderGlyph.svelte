@@ -1,20 +1,15 @@
 <script lang="ts">
-	import type { Space } from '$lib/data/spaces/Space';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 
 	/**
-	 * A folder in the colour --main, with [space]'s shape or an [icon] on it (ui/components/FolderGlyph.kt). As wide as
-	 * --glyph, which who draws it sets.
+	 * A folder in the theme's colour, with an [icon] on it. As wide as --glyph, which who draws it sets.
 	 */
-	let { space, icon = '' }: { space?: Space; icon?: string } = $props();
+	let { icon = '' }: { icon?: string } = $props();
 </script>
 
 <span class="folder" aria-hidden="true">
-	<span class="face" class:marked={!!space}>
-		{#if space}
-			<SpaceIcon {space} size={20} />
-		{:else if icon && icon !== 'folder'}
+	<span class="face">
+		{#if icon && icon !== 'folder'}
 			<Icon name={icon} size={20} />
 		{/if}
 	</span>
@@ -64,10 +59,6 @@
 		transform-origin: bottom;
 		transition: transform .18s ease;
 	}
-	.face.marked {
-		background: linear-gradient(color-mix(in srgb, var(--main) 22%, white), color-mix(in srgb, var(--main) 45%, white));
-	}
-	.face :global(.shape) { width: .44em; height: .44em; }
 	.face :global(svg) { width: .39em; height: .39em; }
 	@media (prefers-reduced-motion: no-preference) {
 		:global(a:hover) > .folder .face { transform: perspective(4em) rotateX(-19deg); }

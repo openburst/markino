@@ -1,8 +1,7 @@
 import { dayOfMoment, isoDate, isoDateTime, type LocalDateTime } from '$lib/logic/time';
 
 /*
- * Templates, as on the phone: logic/notes/TemplateDates.kt, the shortcuts of ui/NoteShortcuts.kt and insertBlock of
- * logic/notes/NoteInserts.kt. A template is a note of its own kind whose text is copied into a new note ("Use
+ * Templates, and the shortcuts written after "@". A template is a note of its own kind whose text is copied into a new note ("Use
  * template") or put where one writes, by "@" and its title ("@weekly-review").
  */
 
@@ -38,11 +37,10 @@ export function templateShortcut(title: string): string {
 // "@" and what follows it, at the cursor, at the start of a line or after a space
 const SHORTCUT_TOKEN = /(?:^|(?<=\s))@([\p{L}\p{N}_-]*)$/u;
 
-/** What a template offers to the shortcuts: its title, its space, and whether it has a text to put. */
+/** What a template offers to the shortcuts: its title, and whether it has a text to put. */
 export interface TemplateChoice {
 	id: string;
 	title: string;
-	space: string;
 	hasText: boolean;
 }
 
@@ -53,7 +51,7 @@ export type ShortcutChoice = { label: string; date: DateShortcut } | { label: st
  * The shortcuts for what is written before the cursor on its line ([before]): "@" and the start of a name. [start] is
  * where the "@" is in [before]; null when the cursor isn't after one, or nothing has that name.
  */
-export function noteShortcuts(before: string, templates: TemplateChoice[], spaceName: (space: string) => string | undefined): { start: number; choices: ShortcutChoice[] } | null {
+export function noteShortcuts(before: string, templates: TemplateChoice[]): { start: number; choices: ShortcutChoice[] } | null {
 	const m = SHORTCUT_TOKEN.exec(before);
 	if (!m) return null;
 	const part = m[1].toLowerCase();
@@ -63,9 +61,7 @@ export function noteShortcuts(before: string, templates: TemplateChoice[], space
 		.map((t) => [templateShortcut(t.title), t] as const)
 		.filter(([name]) => name !== '' && !(NOTE_DATE_SHORTCUTS as readonly string[]).includes(name) && name.startsWith(part));
 	for (const [name, t] of named) {
-		// two of the same name say which space they are in
-		const where = named.filter(([other]) => other === name).length > 1 ? spaceName(t.space) : undefined;
-		choices.push({ label: `@${name} · ${t.title}${where ? ` · ${where}` : ''}`, template: t.id });
+		choices.push({ label: `@${name} · ${t.title}`, template: t.id });
 	}
 	return choices.length === 0 ? null : { start: m.index, choices };
 }

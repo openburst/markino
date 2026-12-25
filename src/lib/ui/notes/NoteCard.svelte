@@ -2,11 +2,8 @@
 	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
-	import type { Space } from '$lib/data/spaces/Space';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import Inline from './Inline.svelte';
 	import NoteDiagram from './NoteDiagram.svelte';
 	import { formula } from './math';
@@ -17,17 +14,13 @@
 
 	let {
 		note,
-		space,
 		project,
-		showSpace,
 		showProject = true,
 		armed = false,
 		onopen
 	}: {
 		note: NoteHeader;
-		space: Space | undefined;
 		project: Project | undefined;
-		showSpace: boolean;
 		showProject?: boolean;
 		/** Its right-click menu is open. */
 		armed?: boolean;
@@ -54,27 +47,23 @@
 	class="card"
 	class:armed
 	href={noteHref(note.id)}
-	style={spaceStyle(space)}
 	data-note={note.id}
 	aria-label={note.title}
 	{onclick}
 >
-	<div class="card-title">
-		<span class="file-icon"><Icon name={note.type === 'template' ? 'template' : 'noteDoc'} size={18} /></span>
-		<span class="filename">{note.title}</span>
-	</div>
+	<div class="filename">{note.title}</div>
 	{#if blocks.length > 0}
 		<div class="text">
 			{#each blocks as b (b.line)}
 				<div
 					class="line"
-					class:todo={b.kind === 'Todo' || b.kind === 'Task'}
+					class:todo={b.kind === 'Todo'}
 					class:done={b.done}
 					class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'}
 					class:lead={b.kind === 'H1'}
 					style:padding-left={`${b.level * 14}px`}
 				>
-					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Task'}<span class="box round"></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
+					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
 					{#if isDiagram(b)}<NoteDiagram card source={b.raw ?? ''}>{@render code(b)}</NoteDiagram>
 					{:else if b.kind === 'Code'}{@render code(b)}
 					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}>{@render code(b)}</span>
@@ -97,9 +86,9 @@
 		{#if note.tags.length > 0}
 			<div class="tags">{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}</div>
 		{/if}
-		{#if showSpace || location}
+		{#if location}
 			<div class="where">
-				{#if showSpace || location}{#if space && showSpace}<SpaceIcon {space} size={14} />{/if}<span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && location ? ' · ' : ''}{#if location}<span class="picon"><Icon name={projectIconName(location.icon)} size={13} /></span>{location.name}{/if}</span>{/if}
+				<span class="place"><span class="picon"><Icon name={projectIconName(location.icon)} size={13} /></span>{location.name}</span>
 			</div>
 		{/if}
 	</div>
@@ -118,7 +107,7 @@
 		background: var(--chip);
 		color: var(--text);
 		border: 1px solid var(--line);
-		/* the colours of a diagram on it (NoteDiagrams.kt, cardDiagramLook) */
+		/* the colours of a diagram on it */
 		--ground: var(--chip);
 		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
 		--diagram-accent: var(--main);
@@ -178,10 +167,6 @@
 	.box.ticked {
 		background: currentColor;
 	}
-	/* a task in the note: round, as a task's box is */
-	.box.round {
-		border-radius: 50%;
-	}
 	.line.done {
 		text-decoration: line-through;
 	}
@@ -193,14 +178,8 @@
 		font-size: 16px;
 		line-height: 1.35;
 	}
-	.card-title {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.file-icon { display: flex; flex: none; color: color-mix(in srgb, var(--main) 75%, var(--text)); }
-	.filename { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-	/* a quote's bar; a callout's in its kind's colour, with its title (NoteViews.kt) */
+	.filename { min-width: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+	/* a quote's bar; a callout's in its kind's colour, with its title */
 	.quote {
 		display: block;
 		border-left: 2px solid color-mix(in srgb, currentColor 45%, transparent);
@@ -223,7 +202,7 @@
 		font-size: 12.5px;
 		white-space: pre-wrap;
 	}
-	/* a formula drawn small, cut at the card's side (NoteMath.kt CardFormula); as written until then */
+	/* a formula drawn small, cut at the card's side; as written until then */
 	.formula {
 		display: block;
 		overflow: hidden;
@@ -274,7 +253,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		color: var(--ink);
+		color: var(--text);
 		font-size: 13px;
 		font-weight: 500;
 		min-width: 0;

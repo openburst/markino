@@ -3,7 +3,7 @@
 	import Chip from '$lib/ui/components/Chip.svelte';
 
 	/**
-	 * The filters kept (SavedFilters.kt): a click applies one, or takes it off. They are made, renamed and deleted in
+	 * The filters kept: a click applies one, or takes it off. They are made, renamed and deleted in
 	 * Filters, at the top of the page, not here.
 	 */
 	let { saved, applied, onpick }: { saved: SavedNoteFilter[]; applied: SavedNoteFilter | null; onpick: (f: SavedNoteFilter) => void } = $props();

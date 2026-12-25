@@ -1,14 +1,13 @@
 import type { BlockKind } from './markdownBlocks';
 
 /*
- * Diagrams in a note: a code block whose language is "mermaid" (```mermaid), as on GitHub, GitLab and Obsidian
- * (logic/notes/Diagrams.kt; the contract is docs/DIAGRAMS.md of the Android app). The text stays as it is written
- * (export, sync, search); the preview, the cards and the print draw it (ui/notes/diagrams.ts).
+ * Diagrams in a note: a code block whose language is "mermaid" (```mermaid), as on GitHub, GitLab and Obsidian. The text
+ * stays as it is written (export, search); the preview, the cards and the print draw it (ui/notes/diagrams.ts).
  */
 export const DIAGRAM_LANGUAGE = 'mermaid';
 
 /**
- * What the engine is (static/diagrams, Mermaid 11.17.2, the phone's file): the app's Content Security Policy
+ * What the engine is (static/diagrams, Mermaid 11.17.2): the app's Content Security Policy
  * (vite.config.ts) and its frame's let this script run, and no other.
  */
 export const ENGINE_SHA256 = 'sha256-WB7X10vZBI0OOpE2OSfXLvIpQtdyJUayf3zCnjU5Drg=';

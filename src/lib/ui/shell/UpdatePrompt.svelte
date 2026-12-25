@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 
 	/*
-	 * The app updates itself (docs/WEB.md, phase 5): a new service worker waits, and "New version" says so. A click
+	 * The app updates itself: a new service worker waits, and "New version" says so. A click
 	 * activates it and reloads; the database's migrations run when the new version opens it.
 	 */
 	let needRefresh = $state(false);
@@ -50,7 +50,7 @@
 
 {#if needRefresh}
 	<div class="update" role="status">
-		<span>New version of Pallino</span>
+		<span>New version of Markino</span>
 		<button onclick={reload}>Reload</button>
 		<button class="later" onclick={() => (needRefresh = false)}>Later</button>
 	</div>

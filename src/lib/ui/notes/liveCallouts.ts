@@ -17,7 +17,7 @@ import { KeptWidget } from './keptDom';
 import { textOf } from './docText';
 import { hidden, lineOf, blocksField, focusEffect, liveHandlers, reveal, writable } from './liveState';
 
-/* Callouts ("> [!TIP] Title"), in their box (MarkdownBlock's, CalloutBlock.kt). */
+/* Callouts ("> [!TIP] Title"), in their box (MarkdownBlock's). */
 
 /** A callout: its lines (from 0, both included), its kind, title and fold; where its title starts. */
 interface CalloutBox {

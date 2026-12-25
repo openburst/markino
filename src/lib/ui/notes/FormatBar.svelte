@@ -13,16 +13,13 @@
 		state: now,
 		busy = false,
 		oncommand,
-		onpictures,
-		ontasks = undefined
+		onpictures
 	}: {
 		state: FormatState;
 		/** Pictures on their way into the note. */
 		busy?: boolean;
 		oncommand: (c: FormatCommand) => void;
 		onpictures: (files: File[]) => void;
-		/** A new task, one attached, or the lines made tasks, where the cursor is. */
-		ontasks?: (what: 'new' | 'attach' | 'make') => void;
 	} = $props();
 	let picker = $state<HTMLInputElement>();
 
@@ -62,7 +59,7 @@
 			{ label: 'Further out', icon: 'outdent', hint: 'Shift Tab', command: { do: 'outdent' } },
 			...(now.listTools ? [{ label: 'Manage list', icon: 'listCheck', divider: true, command: { do: 'list' as const } }] : [])
 		],
-		marks: [styleChoice('highlight'), styleChoice('underline'), styleChoice('strike'), styleChoice('code')],
+		marks: [styleChoice('highlight'), styleChoice('strike'), styleChoice('code')],
 		more: [
 			{ label: now.callout ? 'Remove callout' : 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' }, on: now.callout },
 			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
@@ -70,11 +67,6 @@
 			{ label: 'Table', icon: 'table', command: { block: 'table' } },
 			{ label: 'Code block', icon: 'codeBlock', hint: '```', command: { block: 'code' } },
 			{ label: 'Formula', icon: 'formula', hint: '$$', command: { block: 'formula' } },
-			...(ontasks ? [
-				{ label: 'New task', icon: 'plus', divider: true, act: () => ontasks?.('new') },
-				{ label: 'Attach task', icon: 'link', act: () => ontasks?.('attach') },
-				{ label: 'Make task', icon: 'taskCircle', hint: 'from lines', act: () => ontasks?.('make') }
-			] : []),
 			{ label: 'Undo', icon: 'undo', hint: 'Ctrl Z', divider: true, command: { do: 'undo' } },
 			{ label: 'Redo', icon: 'redo', hint: 'Ctrl Y', command: { do: 'redo' } }
 		]
@@ -82,7 +74,7 @@
 	const lit = $derived({
 		heading: now.line === 'h1' || now.line === 'h2' || now.line === 'h3',
 		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number' || now.line === 'letter',
-		marks: mark('highlight') || mark('underline') || mark('strike') || mark('code'),
+		marks: mark('highlight') || mark('strike') || mark('code'),
 		more: false
 	});
 
@@ -265,8 +257,8 @@
 		background: var(--chip);
 	}
 	.tools .on {
-		background: var(--tint);
-		color: var(--ink);
+		background: var(--neutral-container);
+		color: var(--text);
 	}
 	.tools button:focus-visible {
 		outline-offset: -2px;
@@ -319,8 +311,8 @@
 		outline-offset: -2px;
 	}
 	.drop .on {
-		background: var(--tint);
-		color: var(--ink);
+		background: var(--neutral-container);
+		color: var(--text);
 	}
 	.label {
 		flex: 1;

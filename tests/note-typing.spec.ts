@@ -19,7 +19,7 @@ test.describe('"/" in a note', () => {
 	test('lists the blocks, filters them, and makes the line the one chosen, in one step', async ({ page }) => {
 		await open(page);
 		await page.keyboard.type('/');
-		await expect(menu(page).getByRole('option')).toHaveCount(18);
+		await expect(menu(page).getByRole('option')).toHaveCount(17);
 		await page.keyboard.type('h2');
 		await expect(menu(page).getByRole('option')).toHaveText([/Heading 2/]);
 		await page.keyboard.press('Enter');
@@ -62,7 +62,7 @@ test.describe('"/" in a note', () => {
 		expect((await lines(page))[0]).toBe('# One /');
 	});
 
-	test('asks the page for a picture, a date and a task', async ({ page }) => {
+	test('asks the page for a picture and a date', async ({ page }) => {
 		// listened for from the start: a picker opened as the listening begins can be missed by the browser
 		const chooser = page.waitForEvent('filechooser');
 		await open(page);
@@ -74,23 +74,6 @@ test.describe('"/" in a note', () => {
 		await expect(menu(page)).toBeVisible();
 		await page.keyboard.press('Enter');
 		await chooser;
-		await page.keyboard.type('/new task');
-		await expect(menu(page)).toBeVisible();
-		await page.keyboard.press('Enter');
-		await expect(page.getByRole('dialog', { name: 'Add' })).toBeVisible();
-	});
-
-	test('is in a note of Add too, inside its window', async ({ page }) => {
-		await start(page);
-		await page.keyboard.press('n');
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByRole('textbox', { name: 'Note text' }).click();
-		await page.keyboard.type('/quo');
-		await expect(menu(page).getByRole('option', { name: 'Quote' })).toBeInViewport({ ratio: 1 });
-		await page.keyboard.press('Escape');
-		await expect(menu(page)).toHaveCount(0);
-		await expect(add).toBeVisible();
 	});
 });
 

@@ -15,32 +15,18 @@ import {
 } from '$lib/data/settings/SavedNoteFilters';
 import { first } from '$lib/data/Flow';
 import type { Space } from '$lib/data/spaces/Space';
-import { anyBesidesProject, anyNoteFilter, NO_NOTE_FILTERS, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
-import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
-import type { Scope } from '$lib/ui/navigation';
+import { anyBesidesProject, anyNoteFilter, NO_NOTE_FILTERS, NO_PROJECT, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
+import { ALL, type Scope } from '$lib/ui/navigation';
 import { recentNotes } from './recentNotes';
 
 export interface NoteQuick {
-	/** A project's id, NO_PROJECT for the notes without one, or null: the current project is the scope's. */
-	project?: string | null;
-	open: boolean;
 	archived: boolean;
-	/** The templates instead of the notes (Notes → Templates, as on the phone). */
+	/** The templates instead of the notes (Notes → Templates). */
 	templates?: boolean;
 	tag: string | null;
 	content: NoteContent;
-	/** A space's notes of all its projects as folders (its inbox, then each project), rather than every note. */
+	/** The space's folders (Loose, then each project), rather than every note. */
 	folders?: boolean;
-}
-
-/** A folder of a space's notes: its inbox ([project] null) or one of its projects, with the first titles in it. */
-export interface NoteFolder {
-	key: string;
-	project: Project | null;
-	name: string;
-	count: number;
-	/** The first notes' titles, in the list's order. */
-	titles: string[];
 }
 
 export interface NotesUiState {
@@ -48,12 +34,11 @@ export interface NotesUiState {
 	title: string;
 	subtitle: string;
 	notes: NoteHeader[];
-	spaces: Map<string, Space>;
 	projects: Map<string, Project>;
 	tags: string[];
 	space: Space | null;
-	/** The folders shown in place of the notes, or null for the notes. */
-	folders: NoteFolder[] | null;
+	/** The space's folders are shown in place of its notes. */
+	folders: boolean;
 	quick: NoteQuick;
 	/** The filters as they are applied: what a kept one keeps of them. */
 	filters: NoteFilters;
@@ -74,13 +59,12 @@ export interface NotesScroll {
 	measurements: unknown[];
 }
 
-/** How many titles a folder shows. */
-const FOLDER_TITLES = 3;
+const NO_QUICK: NoteQuick = { archived: false, tag: null, content: 'Any' };
 
 /**
- * Notes (ui/notes/NotesViewModel.kt): the notes of a scope by last change, a space's notes of every project, as
- * folders when asked. The frame keeps one for the app's life, so opening a note and coming back finds the list as it
- * was; while no list is shown it works out nothing, and only notes what changed.
+ * Notes: the space with its folders, or the notes of a folder by last change. The frame keeps one for the app's life, so
+ * opening a note and coming back finds the list as it was; while no list is shown it works out nothing, and only notes
+ * what changed.
  */
 export class NotesViewModel {
 	uiState = $state.raw<NotesUiState>({
@@ -88,12 +72,11 @@ export class NotesViewModel {
 		title: '',
 		subtitle: '',
 		notes: [],
-		spaces: new Map(),
 		projects: new Map(),
 		tags: [],
 		space: null,
-		folders: null,
-		quick: { open: false, archived: false, tag: null, content: 'Any' },
+		folders: false,
+		quick: NO_QUICK,
 		filters: NO_NOTE_FILTERS,
 		saved: [],
 		applied: null,
@@ -106,13 +89,13 @@ export class NotesViewModel {
 	scroll: NotesScroll | null = null;
 
 	private notes: NoteHeader[] = [];
-	private spaces: Space[] = [];
+	private space: Space | null = null;
 	private projects: Project[] = [];
 	private edits = new Map<NoteId, number>();
 	private saved: SavedNoteFilters = [];
 	private savedText = '';
-	private scope: Scope = { space: null, project: null };
-	private quick: NoteQuick = { open: false, archived: false, tag: null, content: 'Any' };
+	private scope: Scope = ALL;
+	private quick: NoteQuick = NO_QUICK;
 	private seen = 0;
 	private readonly stops: (() => void)[] = [];
 	/** The checklist filter asked of the worker, and the notes that match it once it answers. */
@@ -131,7 +114,7 @@ export class NotesViewModel {
 		};
 		this.stops.push(
 			app.notes.observeNoteHeaders().subscribe((v) => got(0, () => (this.notes = v))),
-			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
+			app.space.observeSpace().subscribe((v) => got(1, () => (this.space = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
 			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v))),
 			// every preference is in there: only this one's change is the list's
@@ -139,11 +122,7 @@ export class NotesViewModel {
 				const text = rows[SAVED_NOTE_FILTERS] ?? '';
 				if (text === this.savedText) return;
 				this.savedText = text;
-				// Old synced filters can have a pin condition. Keep their other criteria
-				// for display without changing what is stored on other devices.
-				this.saved = readSavedFilters(text)
-					.map((f) => ({ ...f, filters: { ...f.filters, pin: 'Any' as const } }))
-					.filter((f) => anyBesidesProject(f.filters));
+				this.saved = readSavedFilters(text).filter((f) => anyBesidesProject(f.filters));
 				this.changed();
 			})
 		);
@@ -161,7 +140,7 @@ export class NotesViewModel {
 		this.shownBy = by;
 		this.scope = scope;
 		this.quick = quick;
-		this.watchContent(quick.open ? 'Open' : quick.content);
+		this.watchContent(quick.content);
 		this.dirty = true;
 		this.compute();
 	}
@@ -229,49 +208,40 @@ export class NotesViewModel {
 		// a checklist filter waits for the worker's answer: the list doesn't show every note in the meantime
 		if (this.content !== 'Any' && this.contentMatches == null) return;
 		this.dirty = false;
-		const space = this.spaces.find((s) => s.id === this.scope.space) ?? null;
 		const project = this.projects.find((p) => p.id === this.scope.project) ?? null;
-		const inbox = this.scope.inbox === true && space != null;
+		const loose = this.scope.loose === true;
 		const filters: NoteFilters = {
 			...NO_NOTE_FILTERS,
-			project: project?.id ?? (inbox ? NO_PROJECT : (this.quick.project ?? null)),
+			project: project?.id ?? (loose ? NO_PROJECT : null),
 			tag: this.quick.tag,
 			content: this.content
 		};
 		const matches = this.contentMatches;
 		const templates = this.quick.templates === true;
-		const inScope = this.notes.filter((n) => (!space || n.space === space.id) && (templates ? n.type === 'template' : n.archived === this.quick.archived));
+		const archived = this.quick.archived;
+		const kind = this.notes.filter((n) => (templates ? n.type === 'template' : n.type !== 'template' && n.archived === archived));
 		// the templates have their library: the filters of a project and a tag, none of the notes' others
 		const shown = templates
-			? inScope.filter((n) => noteMatches({ ...NO_NOTE_FILTERS, project: filters.project, tag: filters.tag }, { ...n, type: 'note' }))
-			: inScope.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
+			? kind.filter((n) => noteMatches({ ...NO_NOTE_FILTERS, project: filters.project, tag: filters.tag }, { ...n, type: 'note' }))
+			: kind.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
 		const tags = new Map<string, string>();
-		for (const n of inScope) {
-			// a template is not a note, nor a note a template: each list has its own tags
-			if ((n.type === 'template') !== templates) continue;
-			for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
-		}
-		const [one, many] = templates ? ['template', 'templates'] : ['note', 'notes'];
+		for (const n of kind) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
 		const saved = this.saved.filter((f) => appliesHere(f, [...tags.values()]));
-		/** What the list is of, inside the space. */
-		const part = project ? project.name : inbox ? 'Loose' : null;
-		const where = part ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces';
-		const folders =
-			this.quick.folders && space && !project && !inbox && !templates && !this.quick.archived && !anyNoteFilter(filters)
-				? this.foldersOf(space, shown)
-				: null;
-		const projectsHere = folders ? folders.length - 1 : 0;
+		const folders = !!this.quick.folders && !templates && !archived && !anyNoteFilter(filters);
+		/** The folder the list is of, inside the space. */
+		const folder = project ? project.name : loose ? 'Loose' : null;
+		const space = this.space?.name ?? '';
+		const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+		const title = templates ? 'Templates' : archived ? 'Archive' : (folder ?? (folders ? space : 'All notes'));
+		const where = folders ? counted(this.projects.length, 'project') : folder && (templates || archived) ? folder : space;
 		this.uiState = {
 			loaded: true,
-			title: templates ? 'Templates' : (this.quick.archived ? 'Archived ' : project || space ? '' : 'All ') + (part ?? (space ? space.name : many)),
-			subtitle: folders
-				? `${shown.length} ${shown.length === 1 ? one : many} · ${projectsHere} ${projectsHere === 1 ? 'project' : 'projects'}`
-				: `${shown.length} ${shown.length === 1 ? one : many}${templates && space ? ` · ${part ? `${part} · ` : ''}${space.name}` : where}`,
+			title,
+			subtitle: `${counted(shown.length, templates ? 'template' : 'note')}${where ? ` · ${where}` : ''}`,
 			notes: recentNotes(shown, this.edits),
-			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projects: new Map(this.projects.map((p) => [p.id, p])),
 			tags: [...tags.values()].sort((a, b) => a.localeCompare(b)),
-			space,
+			space: this.space,
 			folders,
 			quick: this.quick,
 			filters,
@@ -281,19 +251,5 @@ export class NotesViewModel {
 			savedNames: this.saved.map((f) => f.name),
 			edits: this.edits
 		};
-	}
-
-	/** [space]'s inbox, then each of its projects in their order, with the notes of [shown] in each. */
-	private foldersOf(space: Space, shown: NoteHeader[]): NoteFolder[] {
-		const projects = this.projects.filter((p) => p.space === space.id);
-		const folders = new Map<string, NoteFolder>([['inbox', { key: 'inbox', project: null, name: 'Loose', count: 0, titles: [] }]]);
-		for (const p of projects) folders.set(p.id, { key: p.id, project: p, name: p.name, count: 0, titles: [] });
-		for (const n of shown) {
-			// a project of another space (an import gone wrong) is the inbox's
-			const f = folders.get(n.projectId ?? 'inbox') ?? folders.get('inbox')!;
-			f.count++;
-			if (f.titles.length < FOLDER_TITLES) f.titles.push(n.title);
-		}
-		return [...folders.values()];
 	}
 }

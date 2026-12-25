@@ -2,9 +2,9 @@ import { strToU8, zipSync, type Zippable } from 'fflate';
 import { IMAGE_DIR, imageFiles } from '$lib/logic/notes/noteImages';
 
 /*
- * Notes as files with the pictures they show next to them, as the phone's zip has them: "img/<hash>.webp", the path
- * their text says ("![caption](img/<hash>.webp)"). Unzipped, the pictures are there for whatever reads Markdown from a
- * folder (Obsidian, a zip given to Notion), and Pallino reads the zip back.
+ * Notes as files with the pictures they show next to them, as "img/<hash>.webp", the path their
+ * text says ("![caption](img/<hash>.webp)"). Unzipped, the pictures are there for whatever reads Markdown from a
+ * folder (Obsidian, a zip given to Notion), and Markino reads the zip back.
  */
 
 /** A file to save: a note alone, or a zip; [missing]: how many of its pictures couldn't be had. */
@@ -26,7 +26,6 @@ export async function zipNotes(texts: ReadonlyMap<string, string>, files: readon
 	for (const [name, text] of texts) entries[name] = strToU8(text);
 	const had = new Map<string, Uint8Array>();
 	const waiting = [...files];
-	// a few at a time: some can come from the account, and one that doesn't answer isn't waited for by all the others
 	await Promise.all(
 		Array.from({ length: Math.min(READS, waiting.length) }, async () => {
 			for (let next = waiting.shift(); next; next = waiting.shift()) {

@@ -19,10 +19,9 @@ const note = (title: string, body: string, type: Note['type'] = 'note'): Note =>
 });
 
 describe('portableMarkdown', () => {
-	it('keeps only the text of ==highlight== and _underline_; ___both___ stays bold', () => {
+	it('keeps only the text of ==highlight==; _italic_ and ___both___ stay', () => {
 		expect(portableMarkdown('==marked==')).toBe('marked');
-		expect(portableMarkdown('plain _underline_')).toBe('plain underline');
-		expect(portableMarkdown('___both___ and _x_')).toBe('__both__ and x');
+		expect(portableMarkdown('___both___ and _x_')).toBe('___both___ and _x_');
 	});
 
 	it('leaves words with marks around them, code, formulas and web addresses as they are', () => {
@@ -48,8 +47,17 @@ describe('parseNoteMarkdown', () => {
 describe('noteMarkdown', () => {
 	it('is clean for other apps, under the title written apart', () => {
 		const md = noteMarkdown(note('Thesis ideas', '- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays'));
-		expect(md).toBe('# Thesis ideas\n\n- Privacy trade-offs\n- [ ] Ask Rossi about **datasets**, *soon*\nsnake_case stays\n');
+		expect(md).toBe('# Thesis ideas\n\n- Privacy trade-offs\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays\n');
 		expect(parseNoteMarkdown(md).title).toBe('Thesis ideas');
+	});
+
+	it('says its project at the top, and reads it back', () => {
+		const n = note('Tiramisù', '# Tiramisù\n\nServes _six_');
+		expect(noteMarkdown(n, 'Recipes')).toBe('---\nproject: Recipes\n---\n\n# Tiramisù\n\nServes _six_\n');
+		expect(noteMarkdown(n, null)).toBe('# Tiramisù\n\nServes _six_\n');
+		for (const name of ['Recipes', 'Work: 2026', '2026', 'true', '"So" it\\is', '#one', "L'orto (nuovo)", '- a', 'Tè & caffè'])
+			expect(parseNoteMarkdown(noteMarkdown(n, name))).toMatchObject({ project: name, title: 'Tiramisù', body: 'Serves _six_' });
+		expect(noteMarkdown(n, 'Work: 2026')).toContain('project: "Work: 2026"');
 	});
 
 	it('never has two headings', () => {

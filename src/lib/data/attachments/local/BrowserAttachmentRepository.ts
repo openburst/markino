@@ -1,4 +1,4 @@
-import { cachedPicture, forgetPicture, forgetPictures, keepPicture, sha256Hex } from '$lib/data/blobs/PictureCache';
+import { cachedPicture, forgetPicture, forgetPictures, keepPicture, sha256Hex } from '../PictureCache';
 import type { LocalStore } from '$lib/data/local/LocalStore';
 import type { Statement } from '$lib/data/local/protocol';
 import { imageHash, pictureExtension, pictureType } from '$lib/logic/notes/noteImages';
@@ -14,15 +14,11 @@ export class BrowserAttachmentRepository implements AttachmentRepository {
 		private readonly now: () => Date = () => new Date()
 	) {}
 
-	private rows(hash: string, mime: string, width: number, height: number, bytes: number): Statement[] {
-		return [
-			{
-				sql: 'INSERT OR IGNORE INTO attachments (hash, mime, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-				bind: [hash, mime, width, height, bytes, this.now().toISOString()]
-			},
-			// one the account was thought to give, or refused: here now, it goes (again)
-			{ sql: "DELETE FROM blob_sync WHERE hash = ? AND state <> 'held'", bind: [hash] }
-		];
+	private row(hash: string, mime: string, width: number, height: number, bytes: number): Statement {
+		return {
+			sql: 'INSERT OR IGNORE INTO attachments (hash, mime, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+			bind: [hash, mime, width, height, bytes, this.now().toISOString()]
+		};
 	}
 
 	async addImage(picture: Blob): Promise<Picture | null> {
@@ -32,7 +28,7 @@ export class BrowserAttachmentRepository implements AttachmentRepository {
 		const file = `${hash}.${r.extension}`;
 		// the bytes first: a row says a picture is here
 		if (!(await keepPicture(file, r.blob, r.type))) return null;
-		await this.store.db.transaction(this.rows(hash, r.type, r.width, r.height, r.blob.size));
+		await this.store.db.transaction([this.row(hash, r.type, r.width, r.height, r.blob.size)]);
 		return { file, width: r.width, height: r.height };
 	}
 
@@ -53,7 +49,7 @@ export class BrowserAttachmentRepository implements AttachmentRepository {
 			return false;
 		}
 		if (!(await keepPicture(file, blob, type))) return false;
-		await this.store.db.transaction(this.rows(imageHash(file), type, width, height, blob.size));
+		await this.store.db.transaction([this.row(imageHash(file), type, width, height, blob.size)]);
 		return true;
 	}
 

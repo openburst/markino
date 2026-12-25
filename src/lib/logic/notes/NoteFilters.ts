@@ -1,17 +1,18 @@
 import type { NoteHeader } from '$lib/data/notes/Note';
-import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 import type { NoteStats } from './noteStats';
 
 /*
- * Port of logic/NoteFilters.kt. A note is filtered by the tags it is listed under, worked out as it is saved (its own
+ * What Notes can be narrowed to. A note is filtered by the tags it is listed under, worked out as it is saved (its own
  * and the #tags written in it: NoteHeader.filterTags), so the list never reads the text for them. Whether its to-dos
  * match a checklist filter is worked out where the text is (the database's worker, contentMatches below).
  */
 
+/** The project of the notes that have none, as a filter: null means any. */
+export const NO_PROJECT = '';
+
 /** Empty is a deliberate "no tags" choice; null means any. */
 export const NO_TAG = '';
 
-export type NotePin = 'Any' | 'Pinned' | 'Unpinned';
 export type NoteContent = 'Any' | 'Checklist' | 'Open' | 'Done' | 'NoChecklist';
 
 export const NOTE_CONTENT_LABELS: Record<NoteContent, string> = {
@@ -40,18 +41,16 @@ export function contentMatches(c: NoteContent, s: NoteStats): boolean {
 
 /** Composable filters for Notes and its archive; templates have their own library. */
 export interface NoteFilters {
-	pin: NotePin;
 	project: string | null;
 	tag: string | null;
 	content: NoteContent;
 }
 
-export const NO_NOTE_FILTERS: NoteFilters = { pin: 'Any', project: null, tag: null, content: 'Any' };
+export const NO_NOTE_FILTERS: NoteFilters = { project: null, tag: null, content: 'Any' };
 
 /** [content]: whether the note's to-dos match [f].content, as the worker found (asked only when it isn't Any). */
 export function noteMatches(f: NoteFilters, note: NoteHeader, content: (note: NoteHeader) => boolean = () => true): boolean {
 	if (note.type === 'template') return false;
-	if (f.pin !== 'Any' && note.pinned !== (f.pin === 'Pinned')) return false;
 	if (f.project != null && (note.projectId ?? NO_PROJECT) !== f.project) return false;
 	if (f.tag != null) {
 		const tags = note.filterTags;
@@ -61,10 +60,10 @@ export function noteMatches(f: NoteFilters, note: NoteHeader, content: (note: No
 }
 
 export function anyNoteFilter(f: NoteFilters): boolean {
-	return f.pin !== 'Any' || f.project != null || f.tag != null || f.content !== 'Any';
+	return f.project != null || f.tag != null || f.content !== 'Any';
 }
 
 /** Something is chosen besides the project. */
 export function anyBesidesProject(f: NoteFilters): boolean {
-	return f.pin !== 'Any' || f.tag != null || f.content !== 'Any';
+	return f.tag != null || f.content !== 'Any';
 }

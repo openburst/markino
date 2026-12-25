@@ -1,6 +1,5 @@
 import { DIAGRAM_LANGUAGE } from './diagrams';
 import { imageLineRe } from './noteImages';
-import { taskRefOf } from './noteTaskRefs';
 import {
 	bulletLineRe,
 	fencesIn,
@@ -17,7 +16,7 @@ import {
 import { inlinePieces, NO_REFERENCES, unescape, webAddress, type References } from './markdownInline';
 
 /*
- * A note's text as it looks while it is written, its Markdown rendered as it is typed (logic/notes/LiveMarkdown.kt):
+ * A note's text as it looks while it is written, its Markdown rendered as it is typed:
  * headings big, **bold** bold, a link's words underlined, a to-do with its box. The text stays the one written; only
  * the way it is drawn changes. The marks that only say how words look ("**", "# ", a link's address) are out of sight,
  * and some are drawn as what they mean (a bullet's "•", a to-do's box, a quote's bar). On the lines with the cursor
@@ -28,7 +27,7 @@ import { inlinePieces, NO_REFERENCES, unescape, webAddress, type References } fr
  * them, a table is written in its cells (tableEdit.ts).
  */
 
-export type Look = 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code' | 'tag' | 'link' | 'quote' | 'done' | 'faint' | 'mark';
+export type Look = 'bold' | 'italic' | 'strike' | 'highlight' | 'code' | 'tag' | 'link' | 'quote' | 'done' | 'faint' | 'mark';
 
 /** How a whole line looks. */
 export type LineLook = 'h1' | 'h2' | 'h3' | 'h4' | 'rule' | 'table' | 'quote' | 'todo';
@@ -256,9 +255,8 @@ function styles(s: string, at: number, refs: References, out: LiveLine, style: S
 function looksOf(mark: string, n: number): Look[] {
 	switch (mark) {
 		case '*':
-			return [...(n >= 2 ? (['bold'] as const) : []), ...(n !== 2 ? (['italic'] as const) : [])];
 		case '_':
-			return n === 3 ? ['bold', 'underline'] : n === 2 ? ['bold'] : ['underline'];
+			return [...(n >= 2 ? (['bold'] as const) : []), ...(n !== 2 ? (['italic'] as const) : [])];
 		case '~':
 			return ['strike'];
 		case '=':
@@ -369,12 +367,12 @@ export function tableOf(source: string): MarkdownTable | null {
 	return tableAt(source.split('\n'), 0)?.[0] ?? null;
 }
 
-/** The lines (from 0) that are of a block, not words: code, formulas, tables, pictures, rules and tasks. */
+/** The lines (from 0) that are of a block, not words: code, formulas, tables, pictures and rules. */
 export function blockLines(lines: string[]): Set<number> {
 	const out = new Set<number>();
 	for (const b of liveBlocks(lines)) for (let n = b.from; n <= b.to; n++) out.add(n);
 	lines.forEach((l, n) => {
-		if (l.length < 2000 && (imageLineRe.test(l) || ruleLineRe.test(l) || taskRefOf(l))) out.add(n);
+		if (l.length < 2000 && (imageLineRe.test(l) || ruleLineRe.test(l))) out.add(n);
 	});
 	return out;
 }

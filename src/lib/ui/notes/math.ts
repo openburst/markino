@@ -1,14 +1,12 @@
 /*
- * Formulas drawn as the phone draws them, with KaTeX and its fonts (ui/notes/NoteMath.kt). KaTeX loads the first time a
- * note shows a formula; until then a formula shows as it is written.
+ * Formulas drawn with KaTeX and its fonts. KaTeX loads the first time a note shows a formula; until then a formula shows as it is written.
  *
- * The phone's library reads a formula however it is written: it closes what is left open, and draws a command it
- * doesn't know as its name. KaTeX refuses a formula at the first mistake, so here a refused formula is mended the way
- * the phone reads it and drawn again ([mend]): a formula is never shown as an error. The commands only the phone knows
- * are in mathMacros.ts, chemistry (\ce, \pu) comes from KaTeX's mhchem.
+ * KaTeX refuses a formula at the first mistake, so here a refused formula is mended and drawn again ([mend]): what is
+ * left open is closed, a command nobody knows is drawn as its name, and a formula is never shown as an error. Commands
+ * KaTeX hasn't are in mathMacros.ts, chemistry (\ce, \pu) comes from KaTeX's mhchem.
  *
  * KaTeX builds DOM nodes, never HTML from the text; the only command allowed to reach outside the note is \href (and
- * \url), and [drawn] turns its link into words that open nothing, as on the phone.
+ * \url), and [drawn] turns its link into words that open nothing.
  */
 import type { KatexOptions, ParseError } from 'katex';
 import { MACROS } from './mathMacros';
@@ -19,7 +17,7 @@ export type Render<T> = (latex: string, options: KatexOptions) => T;
 let render: Render<HTMLElement> | null = null;
 let loading: Promise<Render<HTMLElement>> | null = null;
 
-/** More than any formula worth writing (NoteMath.kt): KaTeX reads a formula by recursion. */
+/** More than any formula worth writing: KaTeX reads a formula by recursion. */
 const MAX_FORMULA_LENGTH = 4000;
 const MAX_FORMULA_DEPTH = 100;
 const MAX_FORMULA_COMMANDS = 500;
@@ -97,7 +95,7 @@ function openEnvironment(latex: string): string | null {
 const insert = (s: string, at: number, what: string) => s.slice(0, at) + what + s.slice(at);
 
 /**
- * [latex] mended where KaTeX refused it ([error]), as the phone's library reads it: what is left open is closed, a
+ * [latex] mended where KaTeX refused it ([error]): what is left open is closed, a
  * script or an argument that is missing is empty, what is left over goes, a command nobody knows is drawn as its name
  * (added to [macros]). Null when this refusal has no mending.
  */
@@ -111,7 +109,7 @@ export function mend(latex: string, error: unknown, display: boolean, macros: Re
 	if ((m = message.match(/^Undefined control sequence: \\([A-Za-z@]+)$/))) {
 		const name = '\\' + m[1];
 		if (name in macros) return null;
-		// as the phone draws it: its name, in the formula's colour (the phone's library uses red; here nothing is an error)
+		// its name, in the formula's colour: nothing here is an error
 		macros[name] = `\\text{\\textbackslash ${m[1]}}`;
 		return latex;
 	}
@@ -204,7 +202,7 @@ export function formulasReady(): Promise<void> {
 	return render ? Promise.resolve() : load().then(() => undefined);
 }
 
-/** A formula as it is shown: a link in it is words that open nothing, as on the phone; one with nothing to see is null. */
+/** A formula as it is shown: a link in it is words that open nothing; one with nothing to see is null. */
 function drawn(r: Render<HTMLElement>, latex: string, display: boolean): HTMLElement | null {
 	let out: HTMLElement | null;
 	try {

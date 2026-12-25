@@ -14,7 +14,7 @@ describe('formulas', () => {
 		expect(formulaFits('\\frac{1}{n}\\sum_{i=1}^n \\ell(f_\\theta(x_i), y_i)')).toBe(true);
 	});
 
-	it('leaves as written what would cost a deep recursion (NoteMath.kt)', () => {
+	it('leaves as written what would cost a deep recursion', () => {
 		expect(formulaFits('x'.repeat(4001))).toBe(false);
 		expect(formulaFits('{'.repeat(101))).toBe(false);
 		expect(formulaFits('{'.repeat(100))).toBe(true);

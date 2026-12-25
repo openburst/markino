@@ -51,9 +51,9 @@ async function frames(page: Page, action: () => Promise<void>): Promise<number> 
 /** Note [id] opens locked, only read (the same editor as Live): what is measured here (a note opens written, Live, since the phone's 0.22). */
 export async function locked(page: Page, id: string) {
 	await page.evaluate((id) => {
-		const all = JSON.parse(localStorage.getItem('pallino.noteModes') ?? '{}');
+		const all = JSON.parse(localStorage.getItem('markino.noteModes') ?? '{}');
 		all[id] = [1, 'l', Date.now()];
-		localStorage.setItem('pallino.noteModes', JSON.stringify(all));
+		localStorage.setItem('markino.noteModes', JSON.stringify(all));
 	}, id);
 }
 

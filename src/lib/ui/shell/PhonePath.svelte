@@ -1,19 +1,16 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
-	import type { Space } from '$lib/data/spaces/Space';
 	import type { Crumb } from './crumbs';
 	import PathField from './PathField.svelte';
 	import PlaceTile from './PlaceTile.svelte';
 	import { placeOf } from './places';
 
 	/**
-	 * Where a phone's page is (ui/workspace/WorkspaceBar.kt, PathBar): the path in a field as wide as the page, big, since
-	 * it is the page's title too ([heading], unless the page has its own). Each folder before the last is a tap away; a tap
-	 * on the page's own, or beside the path, goes to another by its name ([ongo]), Search among them. Nothing else takes room
-	 * from it.
+	 * The bar of a phone's page. Where it is: the path in a field, big, since it is the page's title too ([heading], unless the page has its own). Each folder before the last is a tap away; a tap
+	 * on the page's own, or beside the path, goes to another by its name ([ongo]). Beside it, Search and Settings.
 	 */
-	let { bar = $bindable(), crumbs, space, label, heading, ongo }: { bar?: HTMLElement; crumbs: Crumb[]; space: Space | null; label: string; heading: boolean; ongo: () => void } = $props();
+	let { bar = $bindable(), crumbs, label, heading, ongo }: { bar?: HTMLElement; crumbs: Crumb[]; label: string; heading: boolean; ongo: () => void } = $props();
 
 	const last = $derived(crumbs[crumbs.length - 1]);
 	const before = $derived(crumbs.length > 1 ? crumbs.slice(0, -1) : []);
@@ -42,7 +39,7 @@
 </script>
 
 {#snippet mark(crumb: Crumb)}
-	{#if crumb.kind === 'space' && crumb.space}<SpaceIcon space={crumb.space} size={18} />
+	{#if crumb.kind === 'space'}<span class="tile">…</span>
 	{:else if crumb.kind === 'folder'}<Icon name={crumb.icon ?? 'folder'} size={18} />
 	{:else}
 		{@const place = placeOf(crumb.name)}
@@ -50,14 +47,19 @@
 	{/if}
 {/snippet}
 
-<PathField bind:bar {space}>
+{#snippet after()}
+	<a class="bar-button" href="/search" aria-label="Search"><Icon name="search" size={21} /></a>
+	<a class="bar-button" href="/settings" aria-label="Settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}><Icon name="settings" size={21} /></a>
+{/snippet}
+
+<PathField bind:bar {after}>
 	<!-- the whole field, under the folders that lead somewhere -->
 	<button class="go" aria-label="Go to folder" onclick={ongo}></button>
 	<nav aria-label={label}>
 		<ol bind:this={trail} bind:clientWidth={width}>
-			{#each before as crumb, index (crumb.href)}
+			{#each before as crumb, index (crumb.kind + crumb.href)}
 				<li>
-					<a class="segment {crumb.kind}" href={crumb.href} aria-label={index ? crumb.name : 'Home'}>
+					<a class="segment {crumb.kind}" href={crumb.href} aria-label={index ? crumb.name : 'All folders'}>
 						{#if index}{@render mark(crumb)}<span class="name">{crumb.name}</span>{:else}~{/if}
 					</a>
 					<span class="slash" aria-hidden="true">/</span>
@@ -74,7 +76,6 @@
 			</li>
 		</ol>
 	</nav>
-	{#if last.kind === 'root'}<span class="hint" aria-hidden="true">Go to folder…</span>{/if}
 </PathField>
 
 <style>
@@ -87,7 +88,7 @@
 	}
 	.go:active { background: color-mix(in srgb, var(--field-text) 6%, transparent); }
 	/* over the button, which is what a finger finds wherever there is no link */
-	nav, .hint { position: relative; pointer-events: none; }
+	nav { position: relative; pointer-events: none; }
 	nav { flex: 0 1 auto; min-width: 0; }
 	ol {
 		display: flex;
@@ -122,10 +123,9 @@
 	.segment.place, .segment.library { font-family: var(--code-font); text-transform: lowercase; letter-spacing: -.02em; }
 	.segment.root { font: 700 24px/1 var(--code-font); }
 	.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.segment :global(.shape), .segment :global(.ico) { flex: none; }
+	.segment :global(.ico) { flex: none; }
 	/* a place has its icon only without its name */
 	.tile { display: none; }
 	li:global([data-small]) .tile { display: grid; }
 	li:global([data-small]) .name { display: none; }
-	.hint { flex: 1; padding-left: 4px; color: var(--field-quiet); font-size: 16px; white-space: nowrap; overflow: hidden; }
 </style>

@@ -4,27 +4,23 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
-	import { provideShell, type ForNote } from '$lib/ui/context';
-	import { ALL, CALENDAR_ENABLED, lastSpace, PHONE_TASK_VIEWS_ENABLED, POMODORO_ENABLED, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
+	import { provideShell } from '$lib/ui/context';
+	import { ALL, inNotes, noteHref, notesHref, scopeFrom, type Scope } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
-	import type { Space } from '$lib/data/spaces/Space';
-	import type { SpaceId } from '$lib/data/ids';
+	import type { ProjectId } from '$lib/data/ids';
+	import { sameProjectName } from '$lib/data/projects/Project';
+	import NameDialog from '$lib/ui/components/NameDialog.svelte';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
 	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
 	import AddFab from '$lib/ui/shell/AddFab.svelte';
-	import BottomNav from '$lib/ui/shell/BottomNav.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
-	import AddDialog from '$lib/ui/add/AddDialog.svelte';
 	import Welcome from '$lib/ui/welcome/Welcome.svelte';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
-	import { startPomodoroEnds } from '$lib/ui/notify/pomodoroEnds';
-	import { startReminders } from '$lib/ui/notify/reminders';
 	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 	import { APP_THEMES, NOTE_FONTS, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
 
 	/** Where this browser keeps the theme and the notes' typeface, for the first paint of the next visit. */
-	const LOOK_KEY = 'pallino.look';
+	const LOOK_KEY = 'markino.look';
 	function applyLook(appTheme: AppTheme, noteFont: NoteFont) {
 		const root = document.documentElement;
 		root.dataset.appTheme = appTheme;
@@ -36,7 +32,7 @@
 		const theme = APP_THEMES.find((t) => t === kept?.appTheme);
 		if (theme) applyLook(theme, NOTE_FONTS.find((f) => f === kept?.noteFont) ?? 'theme');
 	} catch {
-		// nothing kept, or unreadable: Pallino's, as app.html starts
+		// nothing kept, or unreadable: Markino's, as app.html starts
 	}
 
 	let { children } = $props();
@@ -44,98 +40,87 @@
 	const container = app();
 	const vm = new ShellViewModel(container);
 	let notesList: NotesViewModel | null = null;
-	const stopReminders = startReminders(container);
 	// what a note page wrote down and never saved (a tab closed at once) goes into its note
 	const stopDrafts = recoverNoteDrafts(container);
 	onDestroy(() => {
 		vm.dispose();
 		notesList?.dispose();
-		stopReminders();
-		stopPomodoroEnds?.();
 		stopDrafts();
 	});
 
 	let toasts = $state.raw<Toast[]>([]);
 	let nextToast = 1;
-	let addOpen = $state(false);
-	let addMode = $state<'task' | 'note' | null>(null);
-	/** The day (and time) Add writes in a task, from the calendar; null for none. */
-	let addWhen = $state.raw<{ day: number; time?: number | null } | null>(null);
-	let addForNote = $state.raw<ForNote | null>(null);
-	let newSpaceOpen = $state(false);
 	let shortcutsOpen = $state(false);
-	// New space and the shortcuts, loaded the first time they open, then kept
-	let NewSpaceDialog = $state<typeof import('$lib/ui/spaces/NewSpaceDialog.svelte').default | null>(null);
+	// the shortcuts, loaded the first time they open, then kept
 	let ShortcutsDialog = $state<typeof import('$lib/ui/shell/ShortcutsDialog.svelte').default | null>(null);
 	$effect(() => {
-		if (newSpaceOpen && !NewSpaceDialog) void import('$lib/ui/spaces/NewSpaceDialog.svelte').then((m) => (NewSpaceDialog = m.default));
 		if (shortcutsOpen && !ShortcutsDialog) void import('$lib/ui/shell/ShortcutsDialog.svelte').then((m) => (ShortcutsDialog = m.default));
 	});
-	let pageTint = $state.raw<Space | null>(null);
 
 	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
 		const id = nextToast++;
 		toasts = [...toasts.slice(-2), { id, message, undo, label }];
 		setTimeout(() => (toasts = toasts.filter((t: Toast) => t.id !== id)), undo ? 6000 : 3500);
 	}
-	const stopPomodoroEnds = POMODORO_ENABLED
-		? startPomodoroEnds(container, (title) => toast(title, () => void goto('/pomodoro'), 'Open'))
-		: null;
+
+	const ui = $derived(vm.uiState);
+	const noteDetail = $derived(page.url.pathname.startsWith('/note/'));
+	const listed = $derived(inNotes(page.url.pathname));
+	// a note says its folder itself (within); Settings and the trash have none
+	let around = $state.raw<Scope>(ALL);
+	const scope = $derived<Scope>(listed ? scopeFrom(page.url) : noteDetail ? around : ALL);
+
+	/** A new note in the folder shown, its page open at once with the cursor in it. */
+	let making = false;
+	/** Asked for before the database answered: made as soon as it does. */
+	let asked = $state(false);
+	$effect(() => {
+		if (!asked || !ui.loaded) return;
+		asked = false;
+		void newNote();
+	});
+	async function newNote() {
+		const { loaded, space, projects } = vm.uiState;
+		if (!loaded) asked = true;
+		if (!space || making) return;
+		making = true;
+		try {
+			const project = projects.find((p) => p.id === scope.project)?.id ?? null;
+			const made = await container.notes.add({ space: space.id, title: '', body: '', pinned: false, projectId: project, type: 'note', archived: false });
+			await goto(noteHref(made.id, { new: '1' }), { state: { fromNotes: listed } });
+		} finally {
+			making = false;
+		}
+	}
+
+	/** A project being named: what is done with it once it is there. */
+	let naming = $state.raw<{ onmade?: (id: ProjectId) => void } | null>(null);
+	async function makeProject(name: string) {
+		const { onmade } = naming ?? {};
+		naming = null;
+		if (!vm.uiState.space) return;
+		const { id } = await container.projects.ensure(vm.uiState.space.id, name);
+		if (onmade) onmade(id);
+		else void goto(notesHref({ project: id }));
+	}
+	function aboutProject(typed: string) {
+		const there = typed !== '' && vm.uiState.projects.some((p) => sameProjectName(p.name, typed));
+		return there ? { text: 'This project is already there.', wrong: true } : { text: 'A folder of notes. Its icon can be changed from its menu.' };
+	}
 
 	provideShell({
 		app: container,
 		vm,
 		notesList: () => (notesList ??= new NotesViewModel(container)),
-		openAdd(mode, when, forNote) {
-			addMode = mode ?? null;
-			addWhen = when ?? null;
-			addForNote = forNote ?? null;
-			addOpen = true;
-		},
-		openNewSpace() {
-			newSpaceOpen = true;
-		},
+		newNote: () => void newNote(),
+		newProject: (onmade) => (naming = { onmade }),
 		toast,
-		tint(space) {
-			pageTint = space;
-		}
+		within: (folder) => (around = folder)
 	});
 
-	const section = $derived<Section | null>(sectionOf(page.url.pathname));
-	const noteDetail = $derived(page.url.pathname.startsWith('/note/'));
-	const noteBrowser = $derived(section === 'notes' || noteDetail);
-	const home = $derived(page.url.pathname === '/home');
-	const workspace = $derived(phone.current || home || noteBrowser || section === 'tasks' || page.url.pathname === '/spaces');
-	const ui = $derived(vm.uiState);
-	// a note, Profile and the trash say no space: the one chosen before stays (the project too), and at the first page
-	// the one chosen last on this computer
-	let before = $state.raw<Scope>({ space: lastSpace(), project: null });
-	const wanted = $derived(section ? scopeFrom(page.url) : home ? ALL : before);
-	const known = (space: SpaceId | null) => !ui.loaded || space == null || ui.spaces.some((r) => r.space.id === space);
-	const scope = $derived<Scope>(known(wanted.space) ? wanted : ALL);
-	$effect(() => {
-		if (section) before = scopeFrom(page.url);
-	});
-	$effect(() => vm.setSection(section ?? (page.url.pathname.startsWith('/note') ? 'notes' : 'tasks')));
-	// the next start opens here
-	$effect(() => {
-		if (!section || !ui.loaded) return;
-		rememberPlace(section, scope.space);
-	});
-
-	// the frame has the colour of the space chosen on its name; on a phone, where a note is the whole screen, of the note's
-	const chosen = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.space ?? null);
-	const tint = $derived(pageTint ?? (section || !phone.current ? chosen : null));
-	const fullscreen = $derived(phone.current && noteDetail);
-	// a phone's +: a note from Notes, a task from Tasks (today's, from today's). The archive and the templates have none
-	const adds = $derived(phone.current && ui.loaded && (home || (!!section && !page.url.searchParams.has('archived') && !page.url.searchParams.has('templates'))));
-	function addHere() {
-		addMode = section === 'notes' ? 'note' : 'task';
-		addWhen = section === 'tasks' && page.url.searchParams.get('when') === 'today' ? { day: container.clock.today() } : null;
-		addForNote = null;
-		addOpen = true;
-	}
-	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');
+	// a phone's +: a new note. The archive and the templates have none
+	const adds = $derived(phone.current && ui.loaded && listed && !page.url.searchParams.has('archived') && !page.url.searchParams.has('templates'));
+	const welcome = $derived(ui.loaded && !ui.space);
 
 	// the theme: the user's choice, or the computer's
 	$effect(() => {
@@ -159,7 +144,7 @@
 		try {
 			localStorage.setItem(LOOK_KEY, JSON.stringify({ appTheme, noteFont }));
 		} catch {
-			// private window: the next visit starts in Pallino's, until the settings are read
+			// private window: the next visit starts in Markino's, until the settings are read
 		}
 	});
 
@@ -167,7 +152,7 @@
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [tint, workspace, ui.settings.appTheme, ui.settings.theme, phone.current];
+		void [ui.settings.appTheme, ui.settings.theme, phone.current];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
@@ -215,7 +200,7 @@
 		};
 	});
 
-	const anyDialog = $derived(addOpen || newSpaceOpen || shortcutsOpen || welcome);
+	const anyDialog = $derived(naming != null || shortcutsOpen || welcome);
 
 	function typing(target: EventTarget | null): boolean {
 		const el = target as HTMLElement | null;
@@ -227,7 +212,7 @@
 		if (e.defaultPrevented || anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { h: '/home', t: '/tasks', n: '/notes', d: CALENDAR_ENABLED || PHONE_TASK_VIEWS_ENABLED ? '/tasks?view=timeline' : null, f: POMODORO_ENABLED ? '/pomodoro' : null, p: '/profile' }[e.key];
+			const to = { n: '/notes', s: '/settings', t: '/trash' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);
@@ -238,17 +223,11 @@
 			case 'n':
 			case 'N':
 				e.preventDefault();
-				addMode = null;
-				addWhen = null;
-				addOpen = true;
+				void newNote();
 				break;
 			case '?':
 				e.preventDefault();
 				shortcutsOpen = true;
-				break;
-			case 's':
-				e.preventDefault();
-				void goto('/spaces');
 				break;
 			case 'g':
 				pendingG = true;
@@ -260,19 +239,13 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div
-	class="frame"
-	class:workspace
-	bind:this={frameEl}
-	data-tint={tint ? '' : undefined}
-	style={tint ? spaceStyle(tint) : undefined}
->
+<div class="frame" bind:this={frameEl}>
 	<div class="main">
 		{#if ui.error}
-			<div class="banner error" role="alert">Pallino couldn't open its data: {ui.error}</div>
+			<div class="banner error" role="alert">Markino couldn't open its data: {ui.error}</div>
 		{:else if ui.storage === 'memory'}
 			<div class="banner" role="status">
-				This browser window can't keep data: what you write here goes when you close it. Open Pallino in a normal window to keep it.
+				This browser window can't keep data: what you write here goes when you close it. Open Markino in a normal window to keep it.
 			</div>
 		{/if}
 		{#if ui.loaded}
@@ -280,16 +253,13 @@
 		{:else if !ui.error}
 			<div class="loading" aria-busy="true"></div>
 		{/if}
-		{#if adds}<AddFab onclick={addHere} />{/if}
+		{#if adds}<AddFab onclick={() => void newNote()} />{/if}
 	</div>
-	{#if phone.current && !fullscreen}
-		<BottomNav {section} {scope} space={tint} {home} />
-	{/if}
 </div>
 
-<!-- Remember N during startup, but wait for the user's settings and spaces before accepting a draft. -->
-<AddDialog open={addOpen && ui.loaded && !welcome} mode={addMode} when={addWhen} forNote={addForNote} {scope} onclose={() => (addOpen = false)} />
-{#if NewSpaceDialog}<NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />{/if}
+{#if naming}
+	<NameDialog title="New project" placeholder="Thesis, Recipes, Ideas…" action="Create" about={aboutProject} onsave={(name) => void makeProject(name)} onclose={() => (naming = null)} />
+{/if}
 {#if ShortcutsDialog}<ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />{/if}
 {#if welcome}
 	<Welcome />
@@ -303,18 +273,14 @@
 		grid-template-columns: minmax(0, 1fr);
 		height: 100vh;
 		height: 100dvh;
-		background: var(--frame);
+		background: var(--surface);
 		transition: background-color 0.3s ease;
 		--workspace-toolbar: color-mix(in srgb, var(--surface) 72%, var(--backdrop));
 		--workspace-content: 1080px;
 		--workspace-gutter: clamp(24px, 5vw, 64px);
 	}
-	.frame.workspace { background: var(--surface); }
-	@media (min-width: 861px) {
-		.frame:not(.workspace) :global(.panel) { margin-inline: 12px; }
-	}
 	@media (max-width: 860px) {
-		.frame.workspace { --workspace-gutter: 19px; }
+		.frame { --workspace-gutter: 19px; }
 	}
 	.main {
 		position: relative;
@@ -345,10 +311,9 @@
 			top: var(--app-top, 0);
 			height: var(--app-height, var(--screen));
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: minmax(0, 1fr) auto;
+			grid-template-rows: minmax(0, 1fr);
 		}
 		/* while a field of the page is being written, the keyboard has the bottom */
-		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) > .bottom),
 		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) .fab) {
 			display: none;
 		}

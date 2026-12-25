@@ -7,9 +7,8 @@
 	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { suggestedName, type SavedNoteFilter } from '$lib/data/settings/SavedNoteFilters';
-	import { anyBesidesProject, NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
+	import { anyBesidesProject, NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_PROJECT, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 	import { noteDateLabel } from '$lib/logic/dates';
-	import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 	import { localDateOf } from '$lib/logic/time';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Choices from '$lib/ui/components/Choices.svelte';
@@ -19,12 +18,12 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import { shell } from '$lib/ui/context';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { noteHref, scopeFrom, sectionHref } from '$lib/ui/navigation';
+	import { noteHref, notesHref, scopeFrom } from '$lib/ui/navigation';
+	import type { ProjectId } from '$lib/data/ids';
+	import ProjectDialogs from '$lib/ui/projects/ProjectDialogs.svelte';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { ImportFile } from '$lib/data/transfer/NoteImport';
 	import { chosenFiles, dragsFiles, droppedFiles, importNoteFiles, NOTE_FILES, takesFolders } from './importNotes';
 	import FilterNameDialog from './FilterNameDialog.svelte';
@@ -38,7 +37,7 @@
 	import SavedFilters from './SavedFilters.svelte';
 
 	// the frame keeps the list's view model: coming back from a note finds the cards worked out, and the scroll
-	const { app, vm: shellVm, notesList, openAdd, toast } = shell();
+	const { app, vm: shellVm, notesList, newNote, toast } = shell();
 	const vm = notesList();
 	/** This screen, to the model: another list screen may come before this one has gone. */
 	const me = {};
@@ -48,8 +47,6 @@
 	const scope = $derived(scopeFrom({ searchParams }));
 	const flat = $derived(searchParams.get('view') === 'all');
 	const quick = $derived<NoteQuick>({
-		project: searchParams.get('noProject') === '1' ? NO_PROJECT : null,
-		open: searchParams.get('open') === '1',
 		archived: searchParams.get('archived') === '1',
 		templates: searchParams.get('templates') === '1',
 		tag: searchParams.get('tag'),
@@ -71,26 +68,21 @@
 		else url.searchParams.set(key, value);
 		void goto(url.pathname + url.search, { replace: true, reset: false });
 	}
-	const ANY_TAG = '\u0000';
+	const ANY = '\u0000';
 
 	/** The checklist filter. */
 	function setContent(content: NoteContent) {
-		const url = new URL(page.url.href);
-		url.searchParams.delete('open');
-		if (content === 'Any') url.searchParams.delete('content');
-		else url.searchParams.set('content', content);
-		void goto(url.pathname + url.search, { replace: true, reset: false });
+		setParam('content', content === 'Any' ? null : content);
 	}
 
 	// ---- the filters kept: Notes' own, the archive and the templates have none ----
 	const keeps = $derived(!quick.templates && !quick.archived);
 
-	/** Shows what [f] lets through, in the space and the project shown. */
+	/** Shows what [f] lets through, in the folder shown. */
 	function applyFilters(f: NoteFilters) {
 		const url = new URL(page.url.href);
 		const put = (key: string, value: string | null) => (value == null ? url.searchParams.delete(key) : url.searchParams.set(key, value));
 		put('tag', f.tag);
-		put('open', null);
 		put('content', f.content === 'Any' ? null : f.content);
 		void goto(url.pathname + url.search, { replace: true, reset: false });
 	}
@@ -132,7 +124,7 @@
 	// ---- a grid of cards, drawn a row at a time where it is seen ----
 	let scrollEl = $state<HTMLDivElement | null>(null);
 	let width = $state(1000);
-	/** One note per row (⋯ → Show as list, kept in the settings as on the phone): for the archive and the templates too. */
+	/** One note per row (⋯ → Show as list, kept in the settings): for the archive and the templates too. */
 	const asList = $derived(shellVm.uiState.settings.notesLayout === 'list');
 	function setLayout(list: boolean) {
 		void app.settings.update((x) => ({ ...x, notesLayout: list ? 'list' : 'grid' }));
@@ -194,12 +186,23 @@
 	let confirmDelete = $state.raw<NoteHeader | null>(null);
 
 	function onContextMenu(e: MouseEvent) {
-		const at = menuTarget(e, '[data-note]');
+		const at = menuTarget(e, '[data-note], [data-folder]');
 		if (at && openMenu(at)) e.preventDefault();
 	}
 
-	/** The menu of a note's card ([at]: a right click, or a long press on a phone); false for none. */
+	/** The menu of a note's card, or of a project's folder ([at]: a right click, or a long press on a phone); false for none. */
 	function openMenu(at: Hold): boolean {
+		const folder = s.projects.get(at.el.dataset.folder ?? '');
+		if (folder) {
+			menuOf = null;
+			menu = {
+				x: at.x,
+				y: at.y,
+				label: folder.name,
+				items: [{ label: 'Open', icon: 'folder', onclick: () => void goto(notesHref({ project: folder.id })) }, { kind: 'rule' }, ...(dialogs?.actionsOf(folder) ?? [])]
+			};
+			return true;
+		}
 		// its card by its row in the grid, not looked for among every note
 		const row = rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
 		const candidates = row?.notes ?? recent;
@@ -210,7 +213,6 @@
 			x: at.x,
 			y: at.y,
 			label: n.title,
-			style: spaceStyle(s.spaces.get(n.space)),
 			items: [
 				{ label: 'Open', icon: 'noteDoc', onclick: () => openNote(n.id) },
 				{ label: 'Edit', icon: 'edit', onclick: () => openNote(n.id, true) },
@@ -264,18 +266,13 @@
 	}
 	/** The archive and the templates' library keep themselves through the filters: the address has them all. */
 	const keep = $derived({ archived: quick.archived ? '1' : null, templates: quick.templates ? '1' : null });
-	const filterCount = $derived(
-		(quick.tag != null ? 1 : 0) +
-			(quick.content !== 'Any' || quick.open ? 1 : 0) +
-			(quick.project != null && !scope.inbox ? 1 : 0)
-	);
-	/** A space's notes of all its projects, nothing filtered: they can be shown as folders, or all together. */
-	const canFold = $derived(scope.project == null && !scope.inbox && keeps && filterCount === 0);
-	const folders = $derived(scope.space == null ? canFold && quick.folders && s.loaded : !!s.folders);
+	const filterCount = $derived((quick.tag != null ? 1 : 0) + (quick.content !== 'Any' ? 1 : 0));
+	/** The space's notes, nothing filtered: they can be shown as folders, or all together. */
+	const canFold = $derived(scope.project == null && !scope.loose && keeps && filterCount === 0);
+	const folders = $derived(s.folders);
 	const library = $derived(quick.templates ? 'Templates' : quick.archived ? 'Archive' : undefined);
-	const title = $derived(quick.archived && s.space ? 'Archive' : folders && !s.space ? 'Notes' : s.title);
-	const folderTitle = $derived(s.space ? 'Folders' : 'Spaces');
 	const project = $derived(scope.project ? s.projects.get(scope.project) : undefined);
+	let dialogs = $state<ReturnType<typeof ProjectDialogs>>();
 	const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
 	/** When a note was last written, for its row: on a phone near days are in words. */
@@ -285,7 +282,7 @@
 		return phone.current ? noteDateLabel(localDateOf(new Date(at)), app.clock.today()) : dateFormat.format(at);
 	}
 
-	const recent = $derived(folders ? s.notes.slice(0, 4) : []);
+	const recent = $derived(folders ? s.notes.slice(0, 6) : []);
 	const noteCount = $derived(`${s.notes.length} ${s.notes.length === 1 ? 'note' : 'notes'}`);
 
 	function browseFolders() {
@@ -303,8 +300,7 @@
 	let importInput = $state<HTMLInputElement>();
 	let folderInput = $state<HTMLInputElement>();
 	async function importFiles(files: ImportFile[]) {
-		// of all spaces together, the one Add writes to
-		const space = s.space ?? s.spaces.get(shellVm.uiState.settings.currentSpace ?? '') ?? [...s.spaces.values()][0];
+		const space = s.space;
 		if (files.length === 0 || !space) return;
 		try {
 			// a folder with its pictures takes a while
@@ -343,7 +339,7 @@
 	const more = $derived([
 		...(keeps ? [{ label: 'Import', icon: 'upload', onclick: () => importInput?.click() }] : []),
 		...(keeps && takesFolders() ? [{ label: 'Import a folder', icon: 'folder', onclick: () => folderInput?.click() }] : []),
-		// a space's notes of all its projects: as folders, or all of them together
+		// the space's notes: as folders, or all of them together
 		...(canFold
 			? [
 					quick.folders
@@ -354,22 +350,24 @@
 		...(folders ? [] : [{ label: asList ? 'Show as grid' : 'Show as list', icon: asList ? 'grid' : 'rows', onclick: () => setLayout(!asList) }]),
 		...(keeps
 			? [
-					{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
-					{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) }
+					{ label: 'Templates', icon: 'template', href: notesHref(scope, { templates: '1' }) },
+					{ label: 'Archive', icon: 'archive', href: notesHref(scope, { archived: '1' }) }
 				]
-			: [])
+			: []),
+		// a project's own page has what is done to it
+		...(project && !library ? (dialogs?.actionsOf(project) ?? []) : [])
 	]);
 
-	/** A new template in the space shown (or the first one), opened to write it (AppViewModel.kt). */
+	/** A new template, in the folder shown, opened to write it. */
 	async function newTemplate() {
-		const space = s.space ?? [...s.spaces.values()][0];
+		const space = s.space;
 		if (!space) return;
 		const made = await app.notes.add({ space: space.id, title: 'New template', body: '', pinned: false, projectId: scope.project, type: 'template', archived: false });
-		void goto(noteHref(made.id, { edit: '1' }));
+		void goto(noteHref(made.id, { new: '1' }));
 	}
 </script>
 
-<svelte:head><title>Notes · Pallino</title></svelte:head>
+<svelte:head><title>{s.title || 'Notes'} · Markino</title></svelte:head>
 
 {#snippet savedFilters()}
 	<SavedFilters
@@ -399,17 +397,13 @@
 		<div class="content">
 			<div class="heading">
 				<div class="location">
-					{#if s.space || library}
-						<span class="place-icon" style={spaceStyle(s.space)}>
-							{#if s.space && !project && !scope.inbox && !library}
-								<SpaceIcon space={s.space} size={29} />
-							{:else}
-								<Icon name={library ? (quick.templates ? 'template' : 'archive') : project ? projectIconName(project.icon) : 'inbox'} size={23} />
-							{/if}
+					{#if project || scope.loose || library}
+						<span class="place-icon">
+							<Icon name={library ? (quick.templates ? 'template' : 'archive') : project ? projectIconName(project.icon) : 'inbox'} size={23} />
 						</span>
 					{/if}
 					<div class="heading-text">
-						<h1>{title}</h1>
+						<h1>{s.title}</h1>
 						{#if s.loaded}<p>{s.subtitle}</p>{/if}
 					</div>
 				</div>
@@ -417,7 +411,7 @@
 					{#if quick.templates}
 						<button class="new" onclick={newTemplate}><Icon name="plus" size={18} />New template</button>
 					{:else if !quick.archived}
-						<button class="new" onclick={() => openAdd('note')}><Icon name="plus" size={18} />Add</button>
+						<button class="new" title="New note (N)" onclick={newNote}><Icon name="plus" size={18} />New note</button>
 					{/if}
 					{#if keeps || more.length > 0}<MoreMenu label="Notes menu" items={more} align="trigger" />{/if}
 				</div>
@@ -438,7 +432,7 @@
 						</div>
 					{/if}
 					{#if library}
-						<button class="tool" aria-label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))}><Icon name="close" size={17} /></button>
+						<button class="tool" aria-label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(notesHref(scope))}><Icon name="close" size={17} /></button>
 					{/if}
 				</div>
 			</div>
@@ -447,12 +441,12 @@
 	{/if}
 
 	<!-- svelte-ignore a11y_no_static_element_interactions (the right click is the notes' own menu) -->
-	<div class="scroller" bind:this={scrollEl} {onscroll} oncontextmenu={onContextMenu} use:longPress={{ selector: '[data-note]', onpress: (at) => void openMenu(underHeld(at)) }} data-ready={s.loaded ? 'true' : undefined} data-page-scroll>
+	<div class="scroller" bind:this={scrollEl} {onscroll} oncontextmenu={onContextMenu} use:longPress={{ selector: '[data-note], [data-folder]', onpress: (at) => void openMenu(underHeld(at)) }} data-ready={s.loaded ? 'true' : undefined} data-page-scroll>
 		<div class="content" bind:clientWidth={width}>
 			{#if phone.current}
 				<!-- a phone has the title in the path over it: what is shown, and what can be done with it, go up with the notes -->
 				<div class="phone-line">
-					{#if folders}<h2 id="folder-title">{s.space ? 'Projects' : 'Spaces'}</h2>
+					{#if folders}<h2 id="folder-title">Folders</h2>
 					{:else}
 						{#if canFold}<button class="to-folders" onclick={browseFolders}><Icon name="folder" size={18} />Folders</button>{/if}
 						{#if s.loaded}<span class="shown">{noteCount}{s.applied ? ` · ${s.applied.name}` : ''}</span>{/if}
@@ -461,7 +455,7 @@
 						{#if quick.templates}<button class="to-folders" onclick={newTemplate}><Icon name="plus" size={18} />New template</button>{/if}
 						<button class="round" aria-label="Filters" aria-pressed={filterCount > 0} onclick={openFilters}><Icon name="filters" size={20} />{#if filterCount > 0}<span class="dot"></span>{/if}</button>
 						{#if more.length > 0}<MoreMenu label="Notes menu" items={more} />{/if}
-						{#if library}<button class="round" aria-label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))}><Icon name="close" size={20} /></button>{/if}
+						{#if library}<button class="round" aria-label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(notesHref(scope))}><Icon name="close" size={20} /></button>{/if}
 					</div>
 				</div>
 				{#if keeps && s.saved.length > 0}<div class="saved-list scroll-row">{@render savedFilters()}</div>{/if}
@@ -470,24 +464,22 @@
 				<section aria-labelledby="folder-title">
 					{#if !phone.current}
 						<div class="section-head">
-							<h2 id="folder-title">{folderTitle}</h2>
-							<a class="see-all" href={sectionHref('notes', scope, { view: 'all' })}>All notes <Icon name="chevronRight" size={15} /></a>
+							<h2 id="folder-title">Folders</h2>
+							<a class="see-all" href={notesHref(scope, { view: 'all' })}>All notes <Icon name="chevronRight" size={15} /></a>
 						</div>
 					{/if}
-					<WorkspaceFolders section="notes" {scope} />
+					<WorkspaceFolders />
 				</section>
 				{#if recent.length > 0}
 					<section class="recent" aria-labelledby="recent-title">
 						<div class="section-head">
 							<h2 id="recent-title">{#if phone.current}<Icon name="history" size={18} />{/if}Recent notes</h2>
-							{#if phone.current}<a class="see-all" href={sectionHref('notes', scope, { view: 'all' })}>All {noteCount} <Icon name="chevronRight" size={16} /></a>{/if}
+							{#if phone.current}<a class="see-all" href={notesHref(scope, { view: 'all' })}>All {noteCount} <Icon name="chevronRight" size={16} /></a>{/if}
 						</div>
 						{#each recent as n (n.id)}
 							<NoteRow
 								note={n}
-								space={s.spaces.get(n.space)}
 								project={n.projectId ? s.projects.get(n.projectId) : undefined}
-								showSpace={scope.space == null}
 								date={noteDate(n)}
 								armed={n.id === armed}
 								onopen={openNote}
@@ -498,7 +490,7 @@
 			{:else if s.loaded && rows.length === 0}
 				<div class="empty">
 					<p>
-						{(quick.project != null && !scope.inbox) || quick.open || quick.tag || quick.content !== 'Any'
+						{quick.tag != null || quick.content !== 'Any'
 							? 'Nothing matches these filters.'
 							: quick.templates
 								? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
@@ -507,7 +499,7 @@
 									: 'No notes here yet.'}
 					</p>
 					{#if quick.templates}<button onclick={newTemplate}>New template</button>
-					{:else if !quick.archived}<button onclick={() => openAdd('note')}>Add one</button>{/if}
+					{:else if !quick.archived && filterCount === 0}<button onclick={newNote}>Write one</button>{/if}
 				</div>
 			{/if}
 			<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
@@ -519,9 +511,7 @@
 								{@const n = row.notes[0]}
 								<NoteRow
 									note={n}
-									space={s.spaces.get(n.space)}
 									project={n.projectId ? s.projects.get(n.projectId) : undefined}
-									showSpace={scope.space == null}
 									showProject={scope.project == null}
 									date={phone.current ? noteDate(n) : undefined}
 									armed={n.id === armed}
@@ -532,9 +522,7 @@
 									{#each row.notes as n (n.id)}
 										<NoteCard
 											note={n}
-											space={s.spaces.get(n.space)}
 											project={n.projectId ? s.projects.get(n.projectId) : undefined}
-											showSpace={scope.space == null}
 											showProject={scope.project == null}
 											armed={n.id === armed}
 											onopen={openNote}
@@ -556,6 +544,8 @@
 
 <ContextMenu {menu} onclose={() => (menu = null)} />
 
+<ProjectDialogs bind:this={dialogs} ondeleted={(id) => scope.project === id && void goto('/notes')} />
+
 {#if confirmDelete}
 	{@const n = confirmDelete}
 	<!-- the dialog clears confirmDelete before it acts: the note is bound to its answer here -->
@@ -569,40 +559,37 @@
 {/if}
 
 <Dialog open={filtersOpen} label="Filters" onclose={() => (filtersOpen = false)} width={540}>
-	<div class="sheet" style={s.space ? `${spaceStyle(s.space)};--pick:var(--main);--on-pick:#fff` : undefined}>
+	<div class="sheet">
 		<header>
 			<h2>Filters</h2>
-			<button class="reset" onclick={() => goto(sectionHref('notes', scope, keep), { replace: true })}>Reset</button>
+			<button class="reset" onclick={() => goto(notesHref(scope, keep), { replace: true })}>Reset</button>
 		</header>
-		{#if !scope.project}
-			<Choices
-				title="Project"
-				value={quick.project === NO_PROJECT ? 'none' : ''}
-				choices={[
-					{ value: '', label: 'Any' },
-					{ value: 'none', label: 'No project' },
-					...[...s.projects.values()].filter((p) => !s.space || p.space === s.space.id).map((p) => ({ value: p.id as string, label: p.name }))
-				]}
-				onpick={(v) => {
-					if (v === 'none') setParam('noProject', '1');
-					else if (v === '') setParam('noProject', null);
-					else void goto(sectionHref('notes', { space: s.projects.get(v)?.space ?? s.space?.id ?? null, project: v as never }, keep), { replace: true });
-				}}
-			/>
-		{/if}
+		<Choices
+			title="Project"
+			value={scope.project ?? (scope.loose ? NO_PROJECT : ANY)}
+			choices={[
+				{ value: ANY, label: 'Any' },
+				{ value: NO_PROJECT, label: 'No project' },
+				...[...s.projects.values()].map((p) => ({ value: p.id as string, label: p.name }))
+			]}
+			onpick={(v) => {
+				const to = v === NO_PROJECT ? { project: null, loose: true } : { project: v === ANY ? null : (v as ProjectId) };
+				void goto(notesHref(to, { ...keep, tag: quick.tag, content: quick.content === 'Any' ? null : quick.content }), { replace: true });
+			}}
+		/>
 		{#if !quick.templates}
 			<Choices
 				title="Checklist"
-				value={quick.open ? 'Open' : quick.content}
+				value={quick.content}
 				choices={Object.entries(NOTE_CONTENT_LABELS).map(([value, label]) => ({ value: value as NoteContent, label }))}
 				onpick={(v) => setContent(v)}
 			/>
 		{/if}
 		<Choices
 			title="Tag"
-			value={quick.tag ?? ANY_TAG}
-			choices={[{ value: ANY_TAG, label: 'Any' }, { value: NO_TAG, label: 'No tags' }, ...s.tags.map((t) => ({ value: t, label: `#${t}` }))]}
-			onpick={(v) => setParam('tag', v === ANY_TAG ? null : v)}
+			value={quick.tag ?? ANY}
+			choices={[{ value: ANY, label: 'Any' }, { value: NO_TAG, label: 'No tags' }, ...s.tags.map((t) => ({ value: t, label: `#${t}` }))]}
+			onpick={(v) => setParam('tag', v === ANY ? null : v)}
 		/>
 		<!-- the filters kept: made from what is chosen above, renamed and deleted here, applied from the page's chips -->
 		{#if keeps && s.allSaved.length > 0}
@@ -654,7 +641,7 @@
 		display: grid;
 		place-items: center;
 		border-radius: 20px;
-		border: 2px dashed var(--ink);
+		border: 2px dashed var(--text);
 		background: color-mix(in srgb, var(--background, var(--surface)) 72%, transparent);
 		pointer-events: none;
 	}
@@ -665,7 +652,7 @@
 		padding: 14px 20px;
 		border-radius: 14px;
 		background: var(--elevated);
-		color: var(--ink);
+		color: var(--text);
 		font-weight: 600;
 		box-shadow: 0 8px 26px #0002;
 	}
@@ -829,7 +816,7 @@
 		border: 0;
 		border-radius: 999px;
 		background: none;
-		color: var(--ink);
+		color: var(--text);
 		font-weight: 500;
 	}
 	.reset:hover {
@@ -926,15 +913,15 @@
 		height: 50px;
 		border: 0;
 		border-radius: 999px;
-		background: var(--pick, var(--accent));
-		color: var(--on-pick, var(--on-accent));
+		background: var(--accent);
+		color: var(--on-accent);
 		font-size: 16px;
 		font-weight: 500;
 	}
 	@media (max-width: 860px) {
 		.scroller {
 			/* the + is over the end of it */
-			padding: 0 0 100px;
+			padding: 0 0 calc(100px + var(--safe-bottom));
 			scrollbar-gutter: auto;
 			scrollbar-width: none;
 		}

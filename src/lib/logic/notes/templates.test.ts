@@ -16,7 +16,7 @@ describe('template dates', () => {
 		expect(fillTemplateDates('Meeting @date\nStarted @datetime, @DATE.', NOW)).toBe('Meeting 2026-11-05\nStarted 2026-11-05 14:30, 2026-11-05.');
 	});
 
-	it('turns the date shortcuts in a template into the date (TemplateDatesTest.kt)', () => {
+	it('turns the date shortcuts in a template into the date', () => {
 		expect(fillTemplateDates('# Meeting @date\n\nStarted @datetime.\n- [ ] Minutes by @DATE', NOW)).toBe(
 			'# Meeting 2026-11-05\n\nStarted 2026-11-05 14:30.\n- [ ] Minutes by 2026-11-05'
 		);
@@ -32,14 +32,12 @@ describe('template dates', () => {
 
 describe('template shortcuts', () => {
 	const templates: TemplateChoice[] = [
-		{ id: 't1', title: 'Weekly review', space: 's1', hasText: true },
-		{ id: 't2', title: 'Meeting', space: 's1', hasText: true },
-		{ id: 't3', title: 'Meeting', space: 's2', hasText: true },
-		{ id: 't4', title: 'Empty', space: 's1', hasText: false },
-		{ id: 't5', title: 'Date', space: 's1', hasText: true }
+		{ id: 't1', title: 'Weekly review', hasText: true },
+		{ id: 't2', title: 'Meeting', hasText: true },
+		{ id: 't4', title: 'Empty', hasText: false },
+		{ id: 't5', title: 'Date', hasText: true }
 	];
-	const names: Record<string, string> = { s1: 'Personal', s2: 'Work' };
-	const at = (before: string) => noteShortcuts(before, templates, (s) => names[s]);
+	const at = (before: string) => noteShortcuts(before, templates);
 
 	it('names a template by its title', () => {
 		expect(templateShortcut('  Weekly review! ')).toBe('weekly-review');
@@ -52,8 +50,7 @@ describe('template shortcuts', () => {
 			'@date',
 			'@datetime',
 			'@weekly-review · Weekly review',
-			'@meeting · Meeting · Personal',
-			'@meeting · Meeting · Work'
+			'@meeting · Meeting'
 		]);
 		expect(at('@we')).toEqual({ start: 0, choices: [{ label: '@weekly-review · Weekly review', template: 't1' }] });
 		expect(at('Today: @datet')?.choices).toEqual([{ label: '@datetime', date: 'datetime' }]);

@@ -11,7 +11,7 @@ describe('callouts', () => {
 		expect(quote.text).toBe('Ordinary quote\ncontinued');
 	});
 
-	it('take their colour and icon from their kind, as on the phone', () => {
+	it('take their colour and icon from their kind', () => {
 		expect(calloutLook('NOTE')).toEqual({ tone: 'blue', icon: 'info' });
 		expect(calloutLook('TIP')).toEqual({ tone: 'green', icon: 'lightbulb' });
 		expect(calloutLook('IMPORTANT').tone).toBe('purple');

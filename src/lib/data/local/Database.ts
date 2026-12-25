@@ -2,14 +2,14 @@ import type { ChangeHint, Changed, OpenResult, QueryResult, Request, Response, S
 import DbWorker from './db.worker?worker';
 
 /*
- * The page's side of the database (docs/WEB.md §3, "Più schede"). opfs-sahpool lets one connection in at a time, so
- * one tab is the leader: it holds a Web Lock, runs the worker (and, later, sync and SSE), and answers the other tabs
+ * The page's side of the database. opfs-sahpool lets one connection in at a time, so
+ * one tab is the leader: it holds a Web Lock, runs the worker, and answers the other tabs
  * over a BroadcastChannel. When the leader goes (its tab closes), the lock passes to another tab, which starts the
  * worker and says so; the other tabs send again what wasn't answered.
  */
 
-const LOCK = 'pallino-db-leader';
-const CHANNEL = 'pallino-db';
+const LOCK = 'markino-db-leader';
+const CHANNEL = 'markino-db';
 
 type ChannelMessage =
 	| { type: 'req'; from: string; id: number; request: Request }
@@ -57,7 +57,7 @@ export class Database {
 		this.openInfo = this.send({ op: 'open' }) as Promise<OpenResult>;
 	}
 
-	/** Whether this tab runs the worker (and so, later, sync and push). */
+	/** Whether this tab runs the worker. */
 	get isLeader(): boolean {
 		return this.leader;
 	}
@@ -88,11 +88,6 @@ export class Database {
 	async transaction(statements: Statement[], hints?: ChangeHint[]): Promise<TxResult> {
 		if (statements.length === 0) return { changes: 0 };
 		return (await this.send({ op: 'tx', statements, hints })) as TxResult;
-	}
-
-	/** A call of the sync's store, in the worker (one transaction). */
-	async syncCall(call: string, args: unknown[]): Promise<unknown> {
-		return this.send({ op: 'sync', call, args });
 	}
 
 	/** The database file, for a copy. */

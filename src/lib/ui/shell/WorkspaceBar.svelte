@@ -7,47 +7,44 @@
 	import PhonePath from './PhonePath.svelte';
 	import { pullDown } from './pullDown';
 	import type { Space } from '$lib/data/spaces/Space';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import SearchInput from '$lib/ui/search/SearchInput.svelte';
 	import { shell } from '$lib/ui/context';
-	import { keptView, sectionHref, spacesHref, type Scope, type Section } from '$lib/ui/navigation';
+	import { ALL, notesHref, type Scope } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
-	let { section = 'notes', scope, library, title, onback, actions, utility, phoneBar }: {
-		section?: Section | 'home';
-		scope: Scope;
+	let { scope = ALL, library, title, onback, actions, utility, phoneBar }: {
+		scope?: Scope;
 		library?: 'Archive' | 'Templates';
 		title?: string;
 		onback?: () => void;
 		actions?: Snippet;
+		/** A place of the app's, beside the space: "settings", "trash". */
 		utility?: string;
 		/** On a phone, a bar of the page's own in place of the path: a note's (PhoneNoteBar). */
 		phoneBar?: Snippet<[{ folder: Crumb; space: Space | null; label: string }]>;
 	} = $props();
 
 	const { vm } = shell();
-	const space = $derived(vm.uiState.spaces.find((row) => row.space.id === scope.space));
-	const project = $derived(space?.projects.find((item) => item.id === scope.project));
-	const folder = $derived(project?.name ?? (space && scope.inbox ? 'Loose' : undefined));
-	const extra = $derived(section === 'tasks' ? keptView(page.url) : {});
+	const space = $derived(vm.uiState.space);
+	const project = $derived(vm.uiState.projects.find((item) => item.id === scope.project));
+	const folder = $derived(project?.name ?? (scope.loose ? 'Loose' : undefined));
 	const crumbs = $derived<Crumb[]>([
-		{ kind: 'root', name: '~', href: '/home' },
-		...(utility ? [{ kind: 'place' as const, name: utility, href: page.url.pathname }] : []),
-		...(utility === 'spaces' && space ? [{ kind: 'space' as const, name: space.space.name, href: spacesHref(space.space.id), space: space.space }] : []),
-		...(section === 'home' ? [] : [{ kind: 'place' as const, name: section === 'tasks' ? 'Tasks' : 'Notes', href: sectionHref(section, undefined, extra) },
-			...(space ? [{ kind: 'space' as const, name: space.space.name, href: sectionHref(section, { space: space.space.id, project: null }, extra), space: space.space }] : []),
-			...(folder ? [{ kind: 'folder' as const, name: folder, href: sectionHref(section, scope, extra), icon: project ? projectIconName(project.icon) : 'inbox' }] : []),
-			...(library ? [{ kind: 'library' as const, name: library, href: sectionHref('notes', scope, { [library === 'Archive' ? 'archived' : 'templates']: '1' }), icon: library === 'Archive' ? 'archive' : 'template' }] : []),
-			...(title ? [{ kind: 'title' as const, name: title, href: '' }] : [])
-		])
+		{ kind: 'root', name: '~', href: '/notes' },
+		...(utility
+			? [{ kind: 'place' as const, name: utility, href: page.url.pathname }]
+			: [
+					...(space ? [{ kind: 'space' as const, name: space.name, href: '/notes' }] : []),
+					...(folder ? [{ kind: 'folder' as const, name: folder, href: notesHref(scope), icon: project ? projectIconName(project.icon) : 'inbox' }] : []),
+					...(library ? [{ kind: 'library' as const, name: library, href: notesHref(scope, { [library === 'Archive' ? 'archived' : 'templates']: '1' }), icon: library === 'Archive' ? 'archive' : 'template' }] : []),
+					...(title ? [{ kind: 'title' as const, name: title, href: '' }] : [])
+				])
 	]);
-	const label = $derived(utility === 'spaces' ? 'Space path' : section === 'tasks' ? 'Task path' : section === 'home' ? 'Home path' : 'Note path');
-	const parent = $derived(crumbs.at(-2));
-	const sibling = $derived(section === 'notes' ? 'tasks' : 'notes');
-	const current = $derived(crumbs.slice(0, 2 + Number(!!space) + Number(!!folder))
-		.map(({ name }, i) => i === 1 ? name.toLowerCase() : name).join('/') + '/');
+	const label = $derived(utility ? 'Path' : 'Note path');
+	/** The folder this page is in; none at the space itself, which is as high as it goes. */
+	const parent = $derived(crumbs.length > 2 || utility ? crumbs.at(-2) : undefined);
+	const current = $derived(utility ? `~/${utility}/` : ['~', space?.name, folder].filter(Boolean).join('/') + '/');
 	type Mode = 'folders' | 'search';
 	let mode = $state<Mode | null>(null);
 	let folderDraft = $state('');
@@ -160,34 +157,29 @@
 
 {#if phone.current}
 	{#if phoneBar}
-		{@render phoneBar({ folder: parent!, space: space?.space ?? null, label })}
+		{@render phoneBar({ folder: parent!, space, label })}
 	{:else}
-		<!-- the page's title, where the page has none of its own -->
-		<PhonePath bind:bar={pathBar} {crumbs} space={space?.space ?? null} {label} heading={section !== 'home' || utility === 'trash' || (utility === 'spaces' && !space)}
-			ongo={openFolders} />
+		<!-- the page's title too: Settings has its own -->
+		<PhonePath bind:bar={pathBar} {crumbs} {label} heading={utility !== 'settings'} ongo={openFolders} />
 	{/if}
-	{#if GoToFolderSheet}<GoToFolderSheet open={going} {typing} section={section === 'home' ? undefined : section} onclose={() => (going = false)} />{/if}
+	{#if GoToFolderSheet}<GoToFolderSheet open={going} {typing} onclose={() => (going = false)} />{/if}
 {:else}
 <header class="path-bar">
 	<div class="leading">
-		{#if section === 'home' && !utility}
-			<span class="brand"><img src="/icons/logo.svg" alt="" width="27" height="27" />Pallino</span>
-		{:else}
-			<a href="/home" class="brand" title="Home"><img src="/icons/logo.svg" alt="" width="27" height="27" />Pallino</a>
-		{/if}
+		<a href="/notes" class="brand" title={space?.name ?? 'Markino'}><img src="/icons/favicon.svg" alt="" width="27" height="27" />Markino</a>
 		{#if onback}
 			<button class="nav-button back" aria-label="Back to notes" title="Back (Esc)" onclick={onback}><Icon name="back" size={19} /></button>
 		{/if}
 
 		{#if parent}
-			<a href={parent.href} class="nav-button" aria-label="Up one level" title={`Up to ${parent.name === '~' ? 'Home' : parent.name} (Alt ↑)`}><Icon name="send" size={18} /></a>
+			<a href={parent.href} class="nav-button" aria-label="Up one level" title={`Up to ${parent.kind === 'root' ? (space?.name ?? '~') : parent.name} (Alt ↑)`}><Icon name="send" size={18} /></a>
 		{/if}
 	</div>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (keys from the inputs and filters) -->
 	<nav class="path" bind:this={path} onkeydown={barKey} aria-label={label}>
 		{#if mode}
 			{#if mode === 'folders'}
-				<FolderInput bind:query={folderDraft} {section} {scope} {library} onclose={() => finish(false)}
+				<FolderInput bind:query={folderDraft} {scope} {library} onclose={() => finish(false)}
 					onsearch={(words) => { searchDraft = words; show('search'); }} />
 			{:else}
 				<span class="prompt" aria-hidden="true">&gt;</span>
@@ -201,38 +193,28 @@
 			<ol bind:this={trail} bind:clientWidth={width}>
 				{#each crumbs as crumb, index}
 					{@const last = index === crumbs.length - 1}
-					<li class:root={index === 0} class:section={index === 1}>
+					<li class:root={index === 0} class:place={crumb.kind === 'place'}>
 						{#if index > 0}<span class="divider" aria-hidden="true">/</span>{/if}
-						{#if index === 2 && space}<SpaceIcon space={space.space} size={16} />{/if}
 						{#if last}
-							<span class="segment" aria-current="location" title={index ? crumb.name : 'Home'}>{crumb.name}</span>
+							<span class="segment" aria-current="location" title={crumb.name}>{crumb.name}</span>
 						{:else}
-							<a class="segment" href={crumb.href} aria-label={index ? crumb.name : 'Home'} title={index ? crumb.name : 'Home'}>{crumb.name}</a>
+							<a class="segment" href={crumb.href} aria-label={index ? crumb.name : 'All folders'} title={index ? crumb.name : 'All folders'}>{crumb.name}</a>
 						{/if}
 					</li>
 				{/each}
 			</ol>
 			<button bind:this={editButton} class="edit" aria-label="Go to folder" title="Go to folder (Alt L)" onclick={() => show('folders')}>
 				{#if !title}<span class="divider" aria-hidden="true">/</span>{/if}
-				{#if section === 'home' && !utility}<span class="hint">Go to folder…</span>{/if}
 				<Icon name="edit" size={15} />
 			</button>
 		{/if}
 	</nav>
 	<div class="actions">
-		{#if section !== 'home'}
-			<a class="nav-button sibling" href={sectionHref(sibling, scope)} aria-label={sibling === 'tasks' ? 'Tasks' : 'Notes'} title={`Open ${sibling} in ${folder ?? space?.space.name ?? 'all spaces'}`}>
-				<Icon name={sibling} size={17} /><span>{sibling === 'tasks' ? 'Tasks' : 'Notes'}</span>
-			</a>
-		{/if}
 		<button class="nav-button search" aria-label="Search" title="Search (Tab or Ctrl K)" onclick={() => show('search')}>
 			<Icon name="search" size={18} />
 		</button>
 		{@render actions?.()}
-		<a href="/profile" class="avatar" aria-label="Profile & settings" title={`${vm.uiState.userName} · Profile & settings`}
-			aria-current={page.url.pathname === '/profile' ? 'page' : undefined}>
-			{#if vm.uiState.initials}{vm.uiState.initials}{:else}<Icon name="person" size={17} />{/if}
-		</a>
+		<a href="/settings" class="nav-button settings" aria-label="Settings" title="Settings" aria-current={page.url.pathname === '/settings' ? 'page' : undefined}><Icon name="settings" size={18} /></a>
 	</div>
 </header>
 {/if}
@@ -297,9 +279,8 @@
 	}
 	li { flex: none; gap: 3px; color: var(--muted); }
 	.root { margin-right: 4px; }
-	.section { text-transform: lowercase; font-family: var(--code-font); }
+	.place { text-transform: lowercase; font-family: var(--code-font); }
 	.divider { margin-inline: 2px; color: var(--faint); font: 14px var(--code-font); opacity: .8; pointer-events: none; }
-	li :global(.shape) { margin-left: 5px; }
 	.segment {
 		max-width: 26ch;
 		padding: 6px 5px;
@@ -334,7 +315,6 @@
 		cursor: text;
 		color: var(--faint);
 	}
-	.hint { padding-left: 9px; font-size: 13px; }
 	.edit :global(svg) { margin-left: auto; }
 	.edit:hover { color: var(--text); }
 	.nav-button {
@@ -357,21 +337,5 @@
 		background: var(--chip);
 		color: var(--text);
 	}
-	.sibling { margin-right: 6px; border: 1px solid var(--line); padding-inline: 10px; }
-	.avatar {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: 34px;
-		height: 34px;
-		margin-left: 5px;
-		border-radius: 50%;
-		border: 1px solid var(--line);
-		background: var(--chip);
-		color: var(--text);
-		font-size: 13px;
-		font-weight: 650;
-		text-decoration: none;
-	}
-	.avatar:hover, .avatar[aria-current] { background: var(--accent); color: var(--on-accent); }
+	.settings[aria-current] { background: var(--chip); color: var(--text); }
 </style>

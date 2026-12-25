@@ -33,7 +33,7 @@ describe('where a note was left', () => {
 
 	it('is let go: one note’s, the oldest over the limit, or all of them', () => {
 		for (let i = 0; i < 320; i++) keepPlace(`n${i}`, { line: i, column: 0, top: 0, mark: '' });
-		expect(Object.keys(JSON.parse(store.get('pallino.notePlaces')!)).length).toBe(300);
+		expect(Object.keys(JSON.parse(store.get('markino.notePlaces')!)).length).toBe(300);
 		expect(readPlace('n319')).not.toBeNull();
 		forgetPlaces('n319');
 		expect(readPlace('n319')).toBeNull();
@@ -42,9 +42,9 @@ describe('where a note was left', () => {
 	});
 
 	it('is nothing when what is stored can’t be read', () => {
-		store.set('pallino.notePlaces', '{"a":[1,"x"],"b":7');
+		store.set('markino.notePlaces', '{"a":[1,"x"],"b":7');
 		expect(readPlace('a')).toBeNull();
-		store.set('pallino.notePlaces', '{"a":[1,"x",2,"m",0]}');
+		store.set('markino.notePlaces', '{"a":[1,"x",2,"m",0]}');
 		expect(readPlace('a')).toBeNull();
 	});
 });

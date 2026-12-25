@@ -1,17 +1,17 @@
 <script lang="ts">
 	import Icon from '$lib/ui/components/Icon.svelte';
 
-	/** The + of a phone's pages of folders, over the end of what scrolls: Add, in the space and the project shown. */
+	/** The + of a phone's pages of folders, over the end of what scrolls: a new note, in the folder shown. */
 	let { onclick }: { onclick: () => void } = $props();
 </script>
 
-<button class="fab" aria-label="Add" {onclick}><Icon name="plus" size={27} /></button>
+<button class="fab" aria-label="New note" {onclick}><Icon name="plus" size={27} /></button>
 
 <style>
 	.fab {
 		position: absolute;
 		right: 16px;
-		bottom: 17px;
+		bottom: calc(17px + var(--safe-bottom));
 		z-index: 6;
 		display: grid;
 		place-items: center;

@@ -1,5 +1,5 @@
 /*
- * Pictures in a note, as on the phone (logic/notes/NoteImages.kt): "![words](img/<hash>.webp)", a path relative to the
+ * Pictures in a note: "![words](img/<hash>.webp)", a path relative to the
  * note, the file named by the SHA-256 of its bytes. A picture alone on its line is a block, its words under it as the
  * caption; inside a sentence it stays a link. A picture from the web ("![](https://…)") stays a link: opening a note
  * asks the network for nothing but the account's own pictures.
@@ -18,7 +18,7 @@ export const MAX_PICTURE_LEVEL = 4;
  * Group 1 the words (escaped), 2 the path, 3 the optional width in percent. Any indent: under an item of a list it says
  * which one the picture is of (pictureIndent.ts).
  */
-export const imageLineRe = /^[ \t]*!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)(?: <!-- pallino: width=(\d{1,3})% -->)?[ \t]*$/;
+export const imageLineRe = /^[ \t]*!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)(?: <!-- (?:markino|pallino): width=(\d{1,3})% -->)?[ \t]*$/;
 
 export function pictureWidth(value: number): number {
 	return Number.isFinite(value) ? Math.max(MIN_PICTURE_WIDTH, Math.min(100, Math.round(value))) : 100;
@@ -31,7 +31,7 @@ export function resizePicture(line: string, width: number): string {
 	const size = pictureWidth(width);
 	const end = line.lastIndexOf(')') + 1;
 	const trailing = line.slice(line.trimEnd().length);
-	return line.slice(0, end) + (size === 100 ? '' : ' <!-- pallino: width=' + size + '% -->') + trailing;
+	return line.slice(0, end) + (size === 100 ? '' : ' <!-- markino: width=' + size + '% -->') + trailing;
 }
 
 /** [line] (a picture's) with [caption] under it: its indent, path and width as they were. One line, as Markdown has it. */
@@ -43,7 +43,7 @@ export function captionPicture(line: string, caption: string): string {
 }
 
 /** "![words](img/…)" anywhere, for what reads a note's text without its pictures. */
-const imageRefRe = /!\[((?:\\.|[^\]\\\n])*)\]\(img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)(?: <!-- pallino: width=\d{1,3}% -->)?/g;
+const imageRefRe = /!\[((?:\\.|[^\]\\\n])*)\]\(img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)(?: <!-- (?:markino|pallino): width=\d{1,3}% -->)?/g;
 
 /** The pictures a text shows, by file name ("<sha256>.webp"), each once, in order. */
 export function imageFiles(text: string): string[] {
@@ -92,7 +92,7 @@ export function imageHashes(text: string): string[] {
 	return [...new Set(imageFiles(text).map(imageHash))];
 }
 
-/** The extension a picture of type [mime] has here (one of those pallino-cloud takes). */
+/** The extension a picture of type [mime] has here. */
 export function pictureExtension(mime: string): string {
 	return mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : mime === 'image/gif' ? 'gif' : 'webp';
 }

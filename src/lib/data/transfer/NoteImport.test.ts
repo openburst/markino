@@ -51,9 +51,9 @@ describe('withPictures', () => {
 
 	it('leaves a file’s name out of the words, and keeps how wide it is', () => {
 		expect(kept('![a.png](a.png)\n![A](a.png)\n![image](a.png)')).toBe(`![](img/${A})\n![](img/${A})\n![](img/${A})`);
-		expect(kept('![[a.png|352]]')).toBe(`![](img/${A}) <!-- pallino: width=50% -->`);
-		expect(kept('![A walk|352x100](a.png)')).toBe(`![A walk](img/${A}) <!-- pallino: width=50% -->`);
-		expect(kept('<img src="a.png" alt="A walk" width="30%">')).toBe(`![A walk](img/${A}) <!-- pallino: width=30% -->`);
+		expect(kept('![[a.png|352]]')).toBe(`![](img/${A}) <!-- markino: width=50% -->`);
+		expect(kept('![A walk|352x100](a.png)')).toBe(`![A walk](img/${A}) <!-- markino: width=50% -->`);
+		expect(kept('<img src="a.png" alt="A walk" width="30%">')).toBe(`![A walk](img/${A}) <!-- markino: width=30% -->`);
 		expect(kept('![[a.png|2000]]')).toBe(`![](img/${A})`);
 	});
 
@@ -61,10 +61,12 @@ describe('withPictures', () => {
 		expect(kept('[![Shop](a.png)](https://x.y)')).toBe(`[Shop](https://x.y)\n![Shop](img/${A})`);
 	});
 
-	it('changes nothing else: what isn’t there, code, one of Pallino’s own', () => {
+	it('changes nothing else: what isn’t there, code, one of its own, or of Pallino’s', () => {
 		for (const s of ['![x](c.png) words', '`![](a.png)`', '```\n![](a.png)\n```', 'No pictures\n\n  at all  ']) expect(kept(s)).toBe(s);
-		const own = `  ![w](img/${A}) <!-- pallino: width=40% -->  `;
-		expect(withPictures(own, new Map([[`img/${A}`, A]]))).toBe(own);
+		for (const app of ['markino', 'pallino']) {
+			const own = `  ![w](img/${A}) <!-- ${app}: width=40% -->  `;
+			expect(withPictures(own, new Map([[`img/${A}`, A]]))).toBe(own);
+		}
 	});
 });
 

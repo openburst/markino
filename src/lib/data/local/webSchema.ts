@@ -1,27 +1,24 @@
-import { suggestProjectIcon } from '$lib/logic/projects/projectIcons';
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import { contentMatches, type NoteContent } from '$lib/logic/notes/NoteFilters';
-import { filterTags } from '$lib/logic/notes/NoteLanguage';
 import { noteStats } from '$lib/logic/notes/noteStats';
 import { snippet } from '$lib/logic/search/snippet';
 import { notePreviewSql } from './notePreview';
 import { SEARCH_INDEX } from './protocol';
 
 /*
- * What the web keeps in the database beside Room's schema (schema.ts sets it up each time the file is opened): its own
- * tables, the start of each note's text for the lists, the notes' search index and the functions the notes' queries
- * call. A note's text is in note_bodies (Room 10), its title and kind in notes: the triggers below follow both.
+ * What stands beside the schema (schema.ts sets it up each time the file is opened): the start of each note's text for
+ * the lists, the notes' search index and the functions the notes' queries call. A note's text is in note_bodies, its
+ * title and kind in notes: the triggers below follow both.
  *
- * The triggers are TEMP, as the sync's marks (syncMarks.ts): made at every opening from this code, never stored in the
- * file, so the file keeps Room's schema and a trigger is never one an older web left behind.
+ * The triggers are TEMP: made at every opening from this code, never stored in the file, so a trigger is never one an
+ * older version left behind.
  */
 
 /**
- * Web-only tables, next to Room's (never one of Room's names): when a note was last edited, for its footer; the start
- * of each note's text, for the lists (below); and what the worker keeps for itself (web_meta: which of the things it
- * makes are complete).
+ * When a note was last edited, for its footer; the start of each note's text, for the lists (below); and what the worker
+ * keeps for itself (web_meta: which of the things it makes are complete).
  */
-export const WEB_TABLES = [
+const WEB_TABLES = [
 	'CREATE TABLE IF NOT EXISTS `web_note_edits` (`note_id` TEXT NOT NULL, `edited_at` INTEGER NOT NULL, PRIMARY KEY(`note_id`))',
 	'CREATE TABLE IF NOT EXISTS `web_meta` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))',
 	'CREATE TABLE IF NOT EXISTS `web_note_previews` (`note_id` TEXT NOT NULL, `preview` TEXT NOT NULL, PRIMARY KEY(`note_id`)) WITHOUT ROWID'
@@ -34,11 +31,7 @@ export const WEB_TABLES = [
 const WEB_INDICES = [
 	'CREATE INDEX IF NOT EXISTS `web_notes_list` ON `notes` (`position`, `id`, `space_id`, `title`, `pinned`, `project_id`, `type`, `archived`, `created_at`)',
 	// a search goes through the notes in the order it shows them (archived last) and stops when it has enough
-	'CREATE INDEX IF NOT EXISTS `web_notes_by_position` ON `notes` (`archived`, `position`, `type`, `space_id`, `project_id`, `id`)',
-	'CREATE INDEX IF NOT EXISTS `web_tasks_open` ON `tasks` (`done`, `space_id`, `project_id`)',
-	// the search's index until 20 December (pinned notes first), left in the databases made before: unused, it only
-	// slowed every write of a note
-	'DROP INDEX IF EXISTS `web_notes_found`'
+	'CREATE INDEX IF NOT EXISTS `web_notes_by_position` ON `notes` (`archived`, `position`, `type`, `space_id`, `project_id`, `id`)'
 ];
 
 /** The text of note [id] (an SQL expression), '' while it has none. */
@@ -61,7 +54,7 @@ const writePreviewByText = (row: string) =>
 const PREVIEW_TRIGGERS: [string, string][] = [
 	// a note, with its text if that came first
 	['web_preview_note_insert', `AFTER INSERT ON main.notes BEGIN ${writePreview('new.id', bodyOf('new.id'))} END`],
-	// a note given a new id (the sync does, with its text and the rest): its start goes with it
+	// a note given a new id, with its text and the rest: its start goes with it
 	[
 		'web_preview_note_id',
 		`AFTER UPDATE OF id ON main.notes WHEN old.id IS NOT new.id
@@ -82,32 +75,8 @@ const PREVIEW_TRIGGERS: [string, string][] = [
 ];
 
 /**
- * The names of the triggers an earlier web kept in the file (persistent, on Room 7): dropped before Room's migrations
- * run, which would otherwise rename or rebuild tables under triggers that read columns no longer there.
- */
-export const OLD_WEB_TRIGGERS = [
-	'web_note_previews_insert',
-	'web_note_previews_update',
-	'web_note_previews_delete',
-	'web_note_search_insert',
-	'web_note_search_delete',
-	'web_note_search_update'
-];
-
-/**
- * Before Room's migrations (in their transaction): what the web made from the tables they rebuild is no longer
- * complete. Rows get new rowids, a table rebuilt loses its indices: [setUpWebSchema] makes them again.
- */
-export function beforeRoomMigrations(db: Database) {
-	for (const name of OLD_WEB_TRIGGERS) db.exec(`DROP TRIGGER IF EXISTS main.${name}`);
-	db.exec(WEB_TABLES[1]);
-	db.exec("DELETE FROM web_meta WHERE key IN ('previews', 'search', 'filter_tags')");
-}
-
-/**
- * The web's tables, indices, previews and their triggers, beside Room's schema (which must exist). The previews are made
- * the first time, from every note's text: once, when a database from before them is opened (or after Room's
- * migrations, [beforeRoomMigrations]).
+ * These tables, indices, previews and their triggers, beside the schema (which must exist). The previews are made from
+ * every note's text once: when PREVIEWS says they are of another kind.
  */
 export function setUpWebSchema(db: Database) {
 	db.transaction(() => {
@@ -122,47 +91,10 @@ export function setUpWebSchema(db: Database) {
 		);
 		db.exec({ sql: "INSERT OR REPLACE INTO web_meta (key, value) VALUES ('previews', ?)", bind: [PREVIEWS] });
 	});
-	fillFilterTags(db);
-}
-
-/** What web_meta says under 'filter_tags' once note_filter_tags has every note's (codecs.ts writes them from then on). */
-const FILTER_TAGS = 'filter-tags-2';
-
-/**
- * Room's note_filter_tags for every note, once: the tags each is listed under (its own and the #tags written in it),
- * which every write keeps from then on (codecs.ts). A database the web made before them, or migrated from Room 7, has
- * none. One note at a time, so the texts are never all in memory together.
- */
-function fillFilterTags(db: Database) {
-	if (db.selectValue("SELECT value FROM web_meta WHERE key = 'filter_tags'") === FILTER_TAGS) return;
-	db.transaction(() => {
-		db.exec('DELETE FROM note_filter_tags');
-		const read = db.prepare(
-			`SELECT n.id, n.title, coalesce(b.body, ''), (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id)
-			 FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`
-		);
-		const write = db.prepare('INSERT INTO note_filter_tags (note_id, position, tag) VALUES (?, ?, ?)');
-		try {
-			while (read.step()) {
-				const id = String(read.get(0));
-				const tags = read.get(3);
-				const listed = filterTags({
-					title: String(read.get(1) ?? ''),
-					body: String(read.get(2) ?? ''),
-					tags: tags == null || tags === '' ? [] : String(tags).split('\u001f')
-				});
-				listed.forEach((tag, i) => write.bind([id, i, tag]).stepReset());
-			}
-		} finally {
-			read.finalize();
-			write.finalize();
-		}
-		db.exec({ sql: "INSERT OR REPLACE INTO web_meta (key, value) VALUES ('filter_tags', ?)", bind: [FILTER_TAGS] });
-	});
 }
 
 /*
- * The search index of the notes: FTS5 with the trigram tokenizer, so that a word is found inside others as Search.kt
+ * The search index of the notes: FTS5 with the trigram tokenizer, so that a word is found inside others as a search
  * finds it ("udge" in "budget"), in any case. It keeps only which notes have each three characters in a row (no copy of
  * the text, no positions: about a tenth of the text's size), by the note's rowid in notes: the notes that have all of a
  * word's are the only ones whose text a search reads (SqliteNoteRepository.search). It only narrows a search down: a
@@ -194,18 +126,16 @@ const SEARCH_TRIGGERS: [string, string][] = [
 
 /**
  * What the notes' queries call (SqliteNoteRepository): they read every text, and the text stays here.
- * - pallino_has(text, word): [word] (in lower case) is in [text], in any case, as Search.kt compares;
- * - pallino_content(body, filter): the note's to-dos match a checklist filter (NoteFilters);
- * - pallino_snippet(body, words): a search result's excerpt, as JSON (null when no word is in the text).
+ * - has_word(text, word): [word] (in lower case) is in [text], in any case;
+ * - content_matches(body, filter): the note's to-dos match a checklist filter (NoteFilters);
+ * - note_snippet(body, words): a search result's excerpt, as JSON (null when no word is in the text).
  */
 export function addFunctions(db: Database) {
 	const text = (v: unknown) => (v == null ? '' : String(v));
 	const options = { arity: 2, deterministic: true } as const;
-	db.createFunction('pallino_has', (_ctx, hay, word) => (text(hay).toLowerCase().includes(text(word)) ? 1 : 0), options);
-	db.createFunction('pallino_content', (_ctx, body, filter) => (contentMatches(text(filter) as NoteContent, noteStats(text(body))) ? 1 : 0), options);
-	// the icon a project's name suggests, for the migration to 16 (PallinoDatabase.SuggestProjectIcons)
-	db.createFunction('pallino_project_icon', (_ctx, name) => suggestProjectIcon(text(name)) ?? '', { arity: 1, deterministic: true });
-	db.createFunction('pallino_snippet', (_ctx, body, words) => JSON.stringify(snippet(text(body), text(words).split(' '))), options);
+	db.createFunction('has_word', (_ctx, hay, word) => (text(hay).toLowerCase().includes(text(word)) ? 1 : 0), options);
+	db.createFunction('content_matches', (_ctx, body, filter) => (contentMatches(text(filter) as NoteContent, noteStats(text(body))) ? 1 : 0), options);
+	db.createFunction('note_snippet', (_ctx, body, words) => JSON.stringify(snippet(text(body), text(words).split(' '))), options);
 }
 
 /**

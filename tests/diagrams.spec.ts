@@ -1,18 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { lockNote, start, TODAY } from './helpers';
+import { lockNote, newNote, start, TODAY } from './helpers';
 
-/* A note's diagrams (```mermaid), as the phone draws them: docs/DIAGRAMS.md of the Android app is the contract. */
+/* A note's diagrams (```mermaid). */
 
 const FLOW = 'flowchart TD\n  A[Start] --> B{Ready?}\n  B -->|yes| C[Go]\n  B -->|no| A';
 const block = (source: string) => '```mermaid\n' + source + '\n```';
 
-/** A note made from Add, its first heading its name, and its page, locked: its preview. */
+/** A new note, its first heading its name, locked: its preview. */
 async function note(page: Page, title: string, text: string): Promise<Locator> {
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByRole('textbox', { name: 'Note text' }).fill(`# ${title}\n\n${text}`);
-	await add.getByRole('button', { name: 'Save' }).click();
+	await newNote(page, `# ${title}\n\n${text}`);
 	const pane = page.getByRole('article', { name: title });
 	await expect(pane).toBeVisible();
 	await lockNote(page);
@@ -63,7 +59,7 @@ test.describe('Diagrams', () => {
 			erDiagram: 'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER {\n    int id\n  }',
 			gantt: 'gantt\n  dateFormat YYYY-MM-DD\n  section Work\n  One :a, 2026-11-01, 5d\n  Two :after a, 3d',
 			pie: 'pie title Pets\n  "Dogs" : 40\n  "Cats" : 60',
-			mindmap: 'mindmap\n  root((Pallino))\n    Tasks\n    Notes\n      Diagrams',
+			mindmap: 'mindmap\n  root((Markino))\n    Projects\n    Notes\n      Diagrams',
 			gitGraph: 'gitGraph\n  commit\n  branch dev\n  commit\n  checkout main\n  merge dev',
 			journey: 'journey\n  title My day\n  section Work\n    Write: 5: Me\n    Meet: 2: Me, You',
 			timeline: 'timeline\n  title Story\n  2025 : Android\n  2026 : Web',
@@ -100,7 +96,7 @@ test.describe('Diagrams', () => {
 
 	test('a diagram asks nothing of the network and runs nothing', async ({ page }) => {
 		const asked: string[] = [];
-		await page.route('https://pallino-test.example/**', (route) => {
+		await page.route('https://markino-test.example/**', (route) => {
 			asked.push(route.request().url());
 			void route.abort();
 		});
@@ -109,8 +105,8 @@ test.describe('Diagrams', () => {
 			page,
 			'Not trusted',
 			[
-				block('flowchart TD\n  A@{ img: "https://pallino-test.example/a.png", label: "x", h: 40, w: 40 } --> B'),
-				block('%%{init: {"themeCSS": "* { background: url(https://pallino-test.example/b.png) }  body { display: none }"}}%%\nflowchart TD\n  C --> D'),
+				block('flowchart TD\n  A@{ img: "https://markino-test.example/a.png", label: "x", h: 40, w: 40 } --> B'),
+				block('%%{init: {"themeCSS": "* { background: url(https://markino-test.example/b.png) }  body { display: none }"}}%%\nflowchart TD\n  C --> D'),
 				block('flowchart TD\n  E["<img src=x onerror=window.pwned=1><script>window.pwned=1</script>"] --> F\n  click E "javascript:window.pwned=1"'),
 				block(FLOW)
 			].join('\n\n')
@@ -131,7 +127,7 @@ test.describe('Diagrams', () => {
 		const img = pane.getByRole('img', { name: 'Diagram: flowchart' });
 		await expect(img).toBeVisible();
 		const light = await svgOf(img);
-		// the page's ink, Pallino's
+		// the page's ink, Markino's
 		expect(light).toContain('fill:#221a13');
 		await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
 		await expect.poll(() => svgOf(img)).not.toBe(light);
@@ -219,8 +215,8 @@ test.describe('Diagrams', () => {
 		expect(printed.text).toContain('A --> --> B');
 	});
 
-	test('is drawn again after a reload, with the service worker and behind the headers pallino-cloud sends', async ({ page }) => {
-		// internal/webapp/webapp.go: the app's pages can't be framed
+	test('is drawn again after a reload, with the service worker and behind the headers a server may send', async ({ page }) => {
+		// the app's pages can't be framed
 		await page.route('**/*', async (route) => {
 			if (route.request().resourceType() !== 'document') return route.fallback();
 			const response = await route.fetch();

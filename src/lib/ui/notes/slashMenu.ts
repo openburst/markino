@@ -7,7 +7,7 @@ import { opaqueRanges } from '$lib/logic/notes/markdownInline';
 import { SLASH_BLOCKS, slashAt, slashChoices, type SlashBlock, type SlashChoice } from '$lib/logic/notes/slash';
 import { inTable } from './tables';
 
-/** What a page adds to the blocks of "/": words put in its place (a date), or what is done once it is gone (a picture, a task). */
+/** What a page adds to the blocks of "/": words put in its place (a date), or what is done once it is gone (a picture). */
 export type SlashAction = SlashChoice & ({ act: () => void } | { insert: () => string });
 
 // its arrows and pages

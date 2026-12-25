@@ -1,12 +1,10 @@
 /*
- * Dates as Pallino keeps them: local, never with a zone (a task is "tomorrow at 10", wherever the computer is).
- * What java.time gives the app on Android is here as plain numbers, cheap to compare and to send to the worker:
+ * Dates as Markino keeps them: local, never with a zone.
+ * They are plain numbers, cheap to compare and to send to the worker:
  *
- * - a day (LocalDate) is an epoch day, days since 1970-01-01, as Room stores `due_day`;
+ * - a day (LocalDate) is an epoch day, days since 1970-01-01;
  * - a time of day (LocalTime) is minutes since midnight;
  * - a moment (LocalDateTime) is epoch minutes in local time: day * 1440 + minutes.
- *
- * The TypeScript parser and the Kotlin/JS adapter share these local calendar primitives.
  */
 
 export type LocalDate = number;
@@ -37,12 +35,12 @@ export function partsOf(day: LocalDate): { year: number; month: number; dayOfMon
 	return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, dayOfMonth: d.getUTCDate() };
 }
 
-/** 1 Monday … 7 Sunday, as java.time's DayOfWeek.value. 1970-01-01 was a Thursday. */
+/** 1 Monday … 7 Sunday. 1970-01-01 was a Thursday. */
 export function dayOfWeek(day: LocalDate): number {
 	return ((((day + 3) % 7) + 7) % 7) + 1;
 }
 
-/** The Monday of [day]'s week: the week goes from Monday to Sunday (Dates.kt mondayOf). */
+/** The Monday of [day]'s week: the week goes from Monday to Sunday. */
 export function mondayOf(day: LocalDate): LocalDate {
 	return day - (dayOfWeek(day) - 1);
 }
@@ -60,17 +58,7 @@ export function plusMonths(day: LocalDate, n: number): LocalDate {
 	return dateOf(y, m, Math.min(dayOfMonth, lengthOfMonth(y, m)));
 }
 
-export function plusYears(day: LocalDate, n: number): LocalDate {
-	return plusMonths(day, n * 12);
-}
-
-/** [day] moved to day [dayOfMonth] of its month, or the last one if the month is shorter. */
-export function withDayOfMonth(day: LocalDate, dayOfMonth: number): LocalDate {
-	const { year, month } = partsOf(day);
-	return dateOf(year, month, Math.min(dayOfMonth, lengthOfMonth(year, month)));
-}
-
-/** "2026-11-04", as java.time writes a LocalDate. */
+/** "2026-11-04": a LocalDate. */
 export function isoDate(day: LocalDate): string {
 	const { year, month, dayOfMonth } = partsOf(day);
 	return `${String(year).padStart(4, '0')}-${pad2(month)}-${pad2(dayOfMonth)}`;
@@ -84,7 +72,7 @@ export function parseIsoDate(s: string | null | undefined): LocalDate | null {
 	return isValidDate(y, mo, d) ? dateOf(y, mo, d) : null;
 }
 
-/** "10:00", as java.time writes a LocalTime with whole minutes. */
+/** "10:00": a LocalTime with whole minutes. */
 export function isoTime(t: LocalTime): string {
 	return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
 }
@@ -114,7 +102,7 @@ export function timeOfMoment(m: LocalDateTime): LocalTime {
 	return ((m % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
 }
 
-/** "2026-10-27T09:00", as java.time writes a LocalDateTime with whole minutes. */
+/** "2026-10-27T09:00": a LocalDateTime with whole minutes. */
 export function isoDateTime(m: LocalDateTime): string {
 	return `${isoDate(dayOfMoment(m))}T${isoTime(timeOfMoment(m))}`;
 }
@@ -134,13 +122,6 @@ export function localDateOf(date: Date): LocalDate {
 
 export function localDateTimeOf(date: Date): LocalDateTime {
 	return atTime(localDateOf(date), date.getHours() * 60 + date.getMinutes());
-}
-
-/** The JavaScript date of a local moment, in the computer's zone. */
-export function dateOfMoment(m: LocalDateTime): Date {
-	const { year, month, dayOfMonth } = partsOf(dayOfMoment(m));
-	const t = timeOfMoment(m);
-	return new Date(year, month - 1, dayOfMonth, Math.floor(t / 60), t % 60);
 }
 
 /** "Wed", "Wednesday". */

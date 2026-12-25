@@ -5,7 +5,7 @@ import { indentWidth } from './pictureIndent';
 import { letteredLines, letterOf, letterValue } from './letteredLists';
 
 /*
- * The lists written in a note (logic/notes/NoteLists.kt): what the button beside a list opens in its panel, to tick its
+ * The lists written in a note: what the button beside a list opens in its panel, to tick its
  * items, move them by their handle with the ones under them, and untick them all.
  */
 
@@ -26,7 +26,7 @@ export interface NoteListItem {
  * (not included) are where it is in the text, without the line break after it.
  *
  * [markStart]: where the line right above it starts when that line is [DONE_LAST], which keeps its ticked items at the
- * bottom (null without it). A comment, it isn't seen in the preview, nor by GitHub, Obsidian or older Pallinos.
+ * bottom (null without it). A comment, it isn't seen in the preview, nor by GitHub or Obsidian.
  */
 export interface NoteList {
 	readonly start: number;
@@ -298,11 +298,11 @@ export function withList(text: string, list: NoteList, items: readonly NoteListI
 
 /**
  * The line above a list that keeps its ticked items at the bottom, as a shopping list does: a Markdown comment, so the
- * preview, other apps and older versions of Pallino show nothing (they leave the list as it is).
+ * preview, other apps show nothing (they leave the list as it is).
  */
-export const DONE_LAST = '<!-- pallino: done-last -->';
+export const DONE_LAST = '<!-- markino: done-last -->';
 
-const doneLastRe = /^\s*<!--\s*pallino:\s*done-last\s*-->\s*$/i;
+const doneLastRe = /^\s*<!--\s*(?:markino|pallino):\s*done-last\s*-->\s*$/i;
 
 /** Whether [line] is [DONE_LAST], however its spaces and capitals are written. */
 export function isDoneLastLine(line: string): boolean {

@@ -1,7 +1,7 @@
 import { fencedLines, headingLineRe, todoLineRe } from './markdownBlocks';
 
 /*
- * What a note's text uses (NoteStats in logic/NoteLanguage.kt), in a module of its own: the database's worker counts
+ * What a note's text uses, in a module of its own: the database's worker counts
  * the to-dos where the text is, for the checklist filters, without the rest of the note's language.
  */
 

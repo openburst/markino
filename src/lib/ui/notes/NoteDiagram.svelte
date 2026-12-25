@@ -6,7 +6,7 @@
 	import DiagramViewer from './DiagramViewer.svelte';
 
 	/**
-	 * A diagram of a note (NoteDiagrams.kt): in the preview in the middle of the page, at its own size or narrower to fit,
+	 * A diagram of a note: in the preview in the middle of the page, at its own size or narrower to fit,
 	 * a click opening it on the whole screen; on a [card] a thumbnail. While it is drawn, or when it can't be, its code
 	 * shows as it is written ([children]), in the preview with what went wrong under it.
 	 */
@@ -85,7 +85,7 @@
 		width: auto;
 		height: auto;
 	}
-	/* the thumbnail, as tall as a picture's band at most (NoteViews.kt) */
+	/* the thumbnail, as tall as a picture's band at most */
 	.card img {
 		max-height: 140px;
 		align-self: flex-start;

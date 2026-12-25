@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { DrawnBlock } from '$lib/logic/notes/preview';
-	import type { TaskId } from '$lib/data/ids';
 	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -10,8 +9,6 @@
 	import { formula } from './math';
 	import { buildCode } from './codeColors';
 	import { onLanguage } from './codeLanguages';
-	import NoteTaskBlock from './NoteTaskBlock.svelte';
-	import { noteTasksHere } from './noteTasks.svelte';
 
 	/** One block of a note's preview, as nodes: a heading, an item, a to-do, a quote or callout, code, a table… */
 	let {
@@ -28,7 +25,6 @@
 		ontag?: (tag: string) => void;
 	} = $props();
 
-	const tasks = noteTasksHere();
 	const align = (a: string | undefined) => (a === 'Center' ? 'center' : a === 'End' ? 'right' : 'left');
 	const look = $derived(b.callout ? calloutLook(b.callout.kind) : null);
 
@@ -46,7 +42,7 @@
 		};
 	}
 
-	/* Copy takes a code block whole, as on the phone (NotePreview.CodeBlock); a selection still takes a part of it */
+	/* Copy takes a code block whole (NotePreview.CodeBlock); a selection still takes a part of it */
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	async function copyCode() {
@@ -78,13 +74,6 @@
 	<div class="item" style:margin-left={`${b.level * 28}px`}><span class="bullet" class:hollow={b.level % 2 === 1}></span><span><Inline segs={b.segs} {ontag} /></span></div>
 {:else if b.kind === 'Numbered'}
 	<div class="item" style:margin-left={`${b.level * 28}px`}><span class="num">{b.marker}</span><span><Inline segs={b.segs} {ontag} /></span></div>
-{:else if b.kind === 'Task'}
-	{#if tasks}
-		<NoteTaskBlock id={b.marker as TaskId} kept={b.raw ?? ''} actions={tasks} />
-	{:else}
-		<!-- out of the note's page: the to-do it stands for -->
-		<div class="item todo"><input type="checkbox" disabled /><span>{b.raw}</span></div>
-	{/if}
 {:else if b.kind === 'Todo'}
 	<label class="item todo" class:done={b.done} style:margin-left={`${b.level * 28}px`}>
 		<input type="checkbox" checked={b.done} disabled={!ontodo} onchange={() => ontodo?.(b.line)} />
@@ -92,7 +81,7 @@
 	</label>
 {:else if b.kind === 'Quote'}
 	{#if b.callout && look}
-		<!-- a box in its kind's colour, an edge on the left, its icon and title; "[!TIP]-" starts closed (CalloutBlock.kt) -->
+		<!-- a box in its kind's colour, an edge on the left, its icon and title; "[!TIP]-" starts closed -->
 		<div class="callout tone-{look.tone}" style:margin-left={`${b.level * 28}px`} data-callout={b.callout.kind.toLowerCase()}>
 			{#if b.callout.fold}
 				<button class="callout-head" aria-expanded={!folded} onclick={onfold}>
@@ -201,7 +190,7 @@
 		text-align: right;
 		flex: none;
 	}
-	/* the phone's box: rounded, outlined in the text's colour, filled with it when ticked */
+	/* a box: rounded, outlined in the text's colour, filled with it when ticked */
 	.todo input {
 		appearance: none;
 		position: relative;

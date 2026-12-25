@@ -1,15 +1,14 @@
-import { taskRefOf } from './noteTaskRefs';
 import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
 import { imageLineRe, pictureWidth, unescapeCaption } from './noteImages';
 import { indentWidth, pictureLevel } from './pictureIndent';
 import { letterLineRe, letteredLines } from './letteredLists';
 
 /*
- * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt and MarkdownTables.kt): # headings,
+ * The Markdown notes understand, line by line: # headings,
  * - or + list, 1. or 1) list, - [ ] to-do, > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas,
- * | tables |. Footnotes aren't drawn (as on the phone since 10 November): "[^1]" and "[^1]: …" stay as they are
+ * | tables |. Footnotes aren't drawn: "[^1]" and "[^1]: …" stay as they are
  * written. Each block keeps the number of its line, which a click on a to-do changes.
- * Pallino's Markdown takes no HTML (docs/MARKDOWN.md): the preview builds DOM nodes from these blocks, never HTML.
+ * Markino's Markdown takes no HTML: the preview builds DOM nodes from these blocks, never HTML.
  */
 
 export type BlockKind =
@@ -26,8 +25,7 @@ export type BlockKind =
 	| 'Rule'
 	| 'Table'
 	| 'Footnote'
-	| 'Image'
-	| 'Task';
+	| 'Image';
 
 export type ColumnAlign = 'Start' | 'Center' | 'End';
 
@@ -60,8 +58,6 @@ export interface Block {
 	table?: MarkdownTable;
 	callout?: Callout;
 	imageWidth?: number;
-	/** A task (noteTaskRefs.ts, kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
-	task?: string;
 }
 
 export const todoLineRe = /^\s*[-*+] \[( |x|X)\]\s?(.*)$/u;
@@ -151,7 +147,7 @@ export function fencesIn(lines: string[], openEnded = false): Fence[] {
 	return out;
 }
 
-/** The lines of code blocks and formulas, their fences too: what reads to-dos, headings and tasks leaves them alone. */
+/** The lines of code blocks and formulas, their fences too: what reads to-dos and headings leaves them alone. */
 export function fencedLines(text: string, openEnded = false): Set<number> {
 	const lines = text.split('\n');
 	const out = new Set<number>();
@@ -161,7 +157,7 @@ export function fencedLines(text: string, openEnded = false): Set<number> {
 
 /**
  * The line that closes the code block [text] ends in, or null when it ends in none: a card is read from the start of a
- * note, and a code block the cut goes through is one there too (NotePreviewSource.kt).
+ * note, and a code block the cut goes through is one there too.
  */
 export function closingFence(text: string): string | null {
 	const lines = text.split('\n');
@@ -281,24 +277,6 @@ export function tableAt(lines: string[], start: number): [MarkdownTable, number]
 	return [{ header, aligns, rows }, end];
 }
 
-/** The lines of code blocks, tables and link definitions. */
-export function structuredLines(text: string): Set<number> {
-	const lines = text.split('\n');
-	const out = fencedLines(text);
-	lines.forEach((l, i) => {
-		if (!out.has(i) && isLinkDefinition(l)) out.add(i);
-	});
-	let i = 0;
-	while (i < lines.length) {
-		const t = out.has(i) ? null : tableAt(lines, i);
-		if (t) {
-			for (let k = i; k <= t[1]; k++) out.add(k);
-			i = t[1] + 1;
-		} else i++;
-	}
-	return out;
-}
-
 // ---------- comments ----------
 
 /**
@@ -359,9 +337,6 @@ function lineBlock(l: string, i: number): Block | null {
 		return { kind: depth === 1 ? 'H1' : depth === 2 ? 'H2' : 'H3', text: headingWords(h[2]), line: i, level: Math.max(0, depth - 3) };
 	}
 	if (l.length < 2000 && ruleLineRe.test(l)) return { kind: 'Rule', text: '', line: i };
-	// a task: a block of its own, never in a list
-	const ref = l.length < 2000 ? taskRefOf(l, i) : null;
-	if (ref) return { kind: 'Task', text: ref.title, line: i, task: ref.id };
 	const todo = todoLineRe.exec(l);
 	if (todo) return { kind: 'Todo', text: todo[2], line: i, done: todo[1].toLowerCase() === 'x', level: listLevel(l) };
 	const b = bulletLineRe.exec(l);

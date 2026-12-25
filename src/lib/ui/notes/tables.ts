@@ -1107,7 +1107,7 @@ const theme = EditorView.theme({
 	'.cm-live-table a': { color: 'inherit' },
 	// the cell being written: its words, over a copy of them that has their size
 	'.cm-live-table :is(th, td):has(> .cm-cell)': {
-		boxShadow: 'inset 0 0 0 2px var(--main, #4d92f2)', borderRadius: '3px',
+		boxShadow: 'inset 0 0 0 2px var(--main)', borderRadius: '3px',
 		// clear of the bar that floats over the note's foot
 		scrollMargin: '48px 24px 110px'
 	},
@@ -1135,7 +1135,7 @@ const theme = EditorView.theme({
 	'.cm-table-tool.moving': { cursor: 'grabbing' },
 	'.cm-table-more-rows': { left: '0', right: '0', bottom: '1px', height: '15px' },
 	'.cm-table-more-columns': { top: '10px', bottom: '18px', right: '-19px', width: '15px' },
-	'.cm-table-drop': { position: 'absolute', zIndex: '4', borderRadius: '2px', background: 'var(--main, #4d92f2)', pointerEvents: 'none' },
+	'.cm-table-drop': { position: 'absolute', zIndex: '4', borderRadius: '2px', background: 'var(--main)', pointerEvents: 'none' },
 	// no room beside the text of a phone: a column comes from the menu of the one before it
 	['@media ' + PHONE_QUERY]: { '.cm-table-more-columns': { display: 'none' }, '.cm-table-row': { width: '16px', height: '28px' }, '.cm-table-column': { width: '34px', height: '16px', top: '0' } }
 });

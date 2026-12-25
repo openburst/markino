@@ -56,7 +56,7 @@ async function drawn(drawing: Blob): Promise<ImageBitmap> {
 }
 
 /**
- * [picture] upright and at most [MAX_SIDE] px, as WebP (ImageReduction.kt). Safari can't write WebP: there it is a JPEG,
+ * [picture] upright and at most [MAX_SIDE] px, as WebP. Safari can't write WebP: there it is a JPEG,
  * or a PNG when it is see-through. Null when it isn't a picture the browser reads, or has too many pixels.
  */
 export async function reduce(picture: Blob): Promise<Reduced | null> {

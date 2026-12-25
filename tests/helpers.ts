@@ -6,20 +6,46 @@ import { expect, type Page } from '@playwright/test';
 /** The design's day: Wednesday 4 November 2026. */
 export const TODAY = '2026-11-04';
 
-/** A new start in this browser context: the welcome, then the demo (or nothing). */
-export async function start(page: Page, demo = true) {
-	await page.goto(`/tasks?today=${TODAY}`);
-	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeVisible();
-	await page.getByLabel('First name').fill('Gabriele');
-	await page.getByLabel('Last name').fill('Groppo');
-	await page.getByRole('button', { name: demo ? 'Start with the demo' : 'Start empty' }).click();
-	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
-	await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
+/** The space of the tests. */
+export const SPACE = 'Personal';
+
+/** The first page of Markino, waiting for the name of the space. */
+export const welcome = (page: Page) => page.getByRole('dialog', { name: 'Welcome to Markino' });
+
+/** A new start in this browser context: the space is named, with the notes of notes.json in four projects (or empty). */
+export async function start(page: Page, notes = true) {
+	await page.goto(`/notes?today=${TODAY}`);
+	await expect(welcome(page)).toBeVisible();
+	await page.getByLabel('Name your space').fill(SPACE);
+	if (notes) {
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('button', { name: 'Restore a backup…' }).click();
+		await (await chooser).setFiles(join(process.cwd(), 'tests', 'notes.json'));
+	} else await page.getByRole('button', { name: 'Start empty' }).click();
+	await expect(welcome(page)).toBeHidden();
+	await expect(page.locator('[data-page-scroll]')).toBeVisible();
+	await expect(page.locator('h1').first()).toHaveText(SPACE);
+}
+
+/** A new note (N), its page open to be written in, nothing in it yet. */
+export async function blankNote(page: Page) {
+	// N does nothing until the page has started: pressed again until its page is there
+	await expect(async () => {
+		if (!/\/note\/[^?]+\?new=1/.test(page.url())) await page.keyboard.press('n');
+		await expect(page.locator('.cm-content')).toBeFocused({ timeout: 2_000 });
+	}).toPass();
+}
+
+/** A new note with [text], open to be written in, the cursor at its end. */
+export async function newNote(page: Page, text: string) {
+	await blankNote(page);
+	await setNote(page, text);
+	await expect(page.getByRole('textbox', { name: 'Note title' }).and(page.locator('[value="New note"]'))).toHaveCount(0);
 }
 
 /**
- * The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once; with it, the heavy notes alone, and the same
- * tasks with 3,000 long notes (realistic, about 15 MB of text).
+ * The dataset of docs/WEB.md (2,000 notes), made once; with it, the heavy notes alone, and 3,000 long notes (realistic,
+ * about 15 MB of text).
  */
 export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dataset'): string {
 	const dir = join(process.cwd(), 'tests', '.cache');
@@ -28,51 +54,21 @@ export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dat
 	return path;
 }
 
-/** Writes [texts] as tasks on Add (N), each added with Enter, then closes Add. */
-export async function addTasks(page: Page, ...texts: string[]) {
-	const add = page.getByRole('dialog', { name: 'Add' });
-	// N does nothing until the page has started: pressed again until Add is there
-	await expect(async () => {
-		if (!(await add.isVisible())) await page.keyboard.press('n');
-		await expect(add).toBeVisible({ timeout: 1_000 });
-	}).toPass();
-	await add.getByRole('radio', { name: 'Task' }).click();
-	const field = add.getByRole('textbox', { name: 'Task' });
-	for (const text of texts) {
-		await field.fill(text);
-		await field.press('Enter');
-		await expect(field).toHaveValue('');
-		await expect(add.getByRole('status')).toContainText('Added to');
-	}
-	await add.getByRole('button', { name: 'Close' }).click();
-	await expect(add).toBeHidden();
-}
-
-/** Imports [file] from Profile, as a user would: it is added to what is there (the phone's Import). */
+/** Imports [file] from Settings, as a user would: it is added to what is there. */
 export async function restoreBackup(page: Page, file: string) {
-	await page.goto('/profile');
+	await page.goto('/settings');
 	const chooser = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Import a backup…' }).click();
 	await (await chooser).setFiles(file);
 	await page.getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
-}
-
-/** Open one space's settings from the Spaces folder: on a phone they are behind its gear. */
-export async function openSpace(page: Page, name: string) {
-	await page.goto('/spaces');
-	const card = page.getByRole('article', { name, exact: true });
-	const phone = page.viewportSize()!.width <= 860;
-	await page.getByRole('link', { name: phone ? `${name}: settings` : name, exact: true }).click();
-	await expect(card.getByLabel('Space name')).toBeVisible();
-	return card;
+	await expect(page.getByText(/Added \d+ notes?/)).toBeVisible({ timeout: 60_000 });
 }
 
 /** The note open on the page, shown: unlocked or locked. */
 const noteLock = (page: Page) => page.getByRole('button', { name: /^(Unlock to write|Lock: read only)$/ });
 
 /**
- * The open note to be written in (since the phone's 0.22 a note opens written, Live, unless it was locked):
+ * The open note to be written in (a note opens written, Live, unless it was locked):
  * unlocked, its text there.
  */
 export async function unlockNote(page: Page) {
@@ -97,24 +93,11 @@ export async function markdownMode(page: Page) {
 	await expect(page.locator('.cm-content')).toBeVisible();
 }
 
-/** Switches the main Tasks view from the view bar. */
-export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar' | 'Timeline') {
-	await page.getByRole('group', { name: 'Task view' }).getByRole('button', { name: view }).click();
-}
-
 /** A new start with one note, "Field notes", with [body] under its title, open to be written in. */
 export async function openNewNote(page: Page, body: string) {
 	await start(page, false);
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await expect(async () => {
-		if (!(await add.isVisible())) await page.keyboard.press('n');
-		await expect(add).toBeVisible({ timeout: 1_000 });
-	}).toPass();
-	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByRole('textbox', { name: 'Note text' }).fill('Field notes\n\n' + body);
-	await add.getByRole('button', { name: 'Save' }).click();
+	await newNote(page, 'Field notes\n\n' + body);
 	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
-	await unlockNote(page);
 }
 
 interface EditorView {

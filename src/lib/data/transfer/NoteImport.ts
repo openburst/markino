@@ -5,8 +5,8 @@ import { isNoteFile } from './NoteFiles';
 
 /*
  * Notes that come from elsewhere with the pictures they show: a folder of Markdown files, or a zip of one, as Obsidian,
- * Notion, Typora and Pallino itself make them. Their text says where each picture is, in its own way; here it becomes a
- * picture of Pallino's, "![caption](img/<hash>.webp)" on a line of its own.
+ * Notion, Typora and Markino itself make them. Their text says where each picture is, in its own way; here it becomes a
+ * picture of Markino's, "![caption](img/<hash>.webp)" on a line of its own.
  */
 
 /** A file to import, read only when it is needed: a folder can hold much more than its notes. */
@@ -215,7 +215,7 @@ export function pictureRefs(text: string): string[] {
 const startRe = /^((?:[ \t]{0,3}>[ \t]?)*)([ \t]*)((?:[-*+]|\d{1,9}[.)]|[a-zA-Z][.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
 
 /**
- * [text] with its pictures as Pallino has them: [kept] says the file in img/ of each one, by what the text says of it.
+ * [text] with its pictures as Markino has them: [kept] says the file in img/ of each one, by what the text says of it.
  * Each goes on a line of its own, under the words it was among and as far in as they are; in a cell of a table, where
  * there are no lines, it stays. One that isn't in [kept] is left as it is written.
  */

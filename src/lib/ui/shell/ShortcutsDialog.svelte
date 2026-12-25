@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import { CALENDAR_ENABLED, POMODORO_ENABLED } from '$lib/ui/navigation';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -8,53 +7,25 @@
 		[
 			'Everywhere',
 			[
-				['N', 'Add a task or a note'],
-				['Ctrl K  or  /', 'Search tasks and notes'],
+				['N', 'New note, in the folder shown'],
+				['Ctrl K  or  /', 'Search'],
 				['Tab', 'Switch between folders and search in the path bar'],
-				['S', 'Browse spaces'],
 				['Alt L', 'Go to folder'],
 				['Alt ↑', 'Up one level'],
-				['G then H, T, N', 'Go to Home, Tasks, Notes'],
-				...(CALENDAR_ENABLED ? [['G then D', 'Tasks as the calendar'] as [string, string]] : []),
-				...(POMODORO_ENABLED ? [['G then F', 'Pomodoro'] as [string, string]] : []),
-				['G then P', 'Profile & settings'],
+				['G then N, S, T', 'Go to the notes, Settings, the trash'],
 				['?', 'These shortcuts']
 			]
 		],
 		[
-			'Tasks',
-			[
-				['A', 'Add a task'],
-				['J / K  or  ↓ / ↑', 'Next / previous task'],
-				['← / →', 'On the board: the next column'],
-				['V', CALENDAR_ENABLED ? 'Show as a list, a board or the calendar' : 'Show as a list or a board'],
-				['X  or  Space', 'Complete or reopen'],
-				['E  or  Enter', 'Edit'],
-				['T', 'Move to tomorrow'],
-				['Delete', 'Delete (with Undo)'],
-				['Esc', 'Close the task']
-			]
-		],
-		[
-			'Add',
-			[
-				['tt  nn  then Space', 'Make it a task, a note'],
-				['/  or  \\  then a space’s name', 'Move it to that space'],
-				['& @ /  then Tab', 'Write the project, the person, the space suggested'],
-				['Enter  /  Ctrl Enter', 'Add the task / save the note'],
-				['Ctrl /', 'How to write in Add, told by Pallino']
-			]
-		],
-		[
-			'Notes',
+			'Writing',
 			[
 				['E', 'Write in the note shown, where the cursor was (unlocked)'],
 				['Ctrl P', 'Export the note as PDF (print)'],
-				['Ctrl B / I / U', 'Bold, italic, underlined'],
+				['Ctrl B / I', 'Bold, italic'],
 				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
 				['/', 'Blocks to insert: headings, lists, tables, formulas…'],
 				['$  /  $$', 'A formula in the line, or in a block of its own; it closes itself'],
-				['Esc', 'Out of the text, then out of the quick view']
+				['Esc', 'Out of the text, then back to the folder']
 			]
 		]
 	];

@@ -6,7 +6,7 @@ export interface Picture {
 }
 
 /**
- * The pictures the notes show ("![words](img/<hash>.webp)"), as on the phone (data/attachments): files named by the
+ * The pictures the notes show ("![words](img/<hash>.webp)"): files named by the
  * SHA-256 of their bytes, so the same picture in two notes is one file and a file never changes.
  */
 export interface AttachmentRepository {

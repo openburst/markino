@@ -1,17 +1,15 @@
 /*
  * Ids are opaque: a UUID for everything made here, whatever an import kept. Nobody parses them, orders by them or
- * does arithmetic on them; a list's order is its own (the position of a row). Branded strings stand for Kotlin's
- * value classes (TaskId, NoteId…): the compiler keeps one from being passed for another.
+ * does arithmetic on them; a list's order is its own (the position of a row). The strings are branded, so that the
+ * compiler keeps one from being passed for another.
  */
 
 declare const brand: unique symbol;
 type Id<B extends string> = string & { readonly [brand]: B };
 
-export type TaskId = Id<'TaskId'>;
 export type NoteId = Id<'NoteId'>;
 export type SpaceId = Id<'SpaceId'>;
 export type ProjectId = Id<'ProjectId'>;
-export type PlaceId = Id<'PlaceId'>;
 
 function uuid(): string {
 	if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -24,9 +22,7 @@ function uuid(): string {
 	return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export const newTaskId = () => uuid() as TaskId;
 export const newNoteId = () => uuid() as NoteId;
 export const newSpaceId = () => uuid() as SpaceId;
 export const newProjectId = () => uuid() as ProjectId;
-export const newPlaceId = () => uuid() as PlaceId;
 export const newSavedFilterId = () => uuid();

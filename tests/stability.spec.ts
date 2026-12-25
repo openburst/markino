@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DRAFTS_KEY, textHash } from '../src/lib/ui/notes/draftJournal';
-import { TODAY, start, unlockNote } from './helpers';
+import { blankNote, newNote, TODAY, start, unlockNote } from './helpers';
 
 /* What must never be lost, however the page goes. */
 
@@ -24,11 +24,7 @@ test.describe('Nothing written is lost', () => {
 
 	test('a draft written down as a tab went, whose save never landed, goes into its note at the next start', async ({ page }) => {
 		await start(page);
-		await page.keyboard.press('n');
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByRole('textbox', { name: 'Note text' }).fill('Journal\nFirst line');
-		await add.getByRole('button', { name: 'Save' }).click();
+		await newNote(page, 'Journal\nFirst line');
 		await expect(page.getByRole('article', { name: 'Journal' })).toBeVisible();
 		const id = page.url().split('/note/')[1].split('?')[0];
 		// what the page writes down when it goes, as if its save never reached the database
@@ -42,28 +38,16 @@ test.describe('Nothing written is lost', () => {
 		await expect(page.locator('.pane')).toContainText('The keys of the last moment');
 	});
 
-	test('a note saved from Add with the page reloaded at once is in Notes, or still in Add', async ({ page }) => {
+	test('a note just made, left at once with a reload, is in Notes with its last words', async ({ page }) => {
 		await start(page, false);
-		await page.keyboard.press('n');
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByRole('textbox', { name: 'Note text' }).fill('Saved as the page went\nNot to be lost');
-		await add.getByRole('button', { name: 'Save' }).click();
+		await blankNote(page);
+		await page.keyboard.type('Written as the page went\nNot to be lost');
 		// at once, while the note may still be on its way to the database (in Firefox it often is)
 		await page.goto(`/notes?today=${TODAY}`);
-		const card = page.locator('[data-note]').filter({ hasText: 'Saved as the page went' });
-		// Add's draft (AddDialog.svelte, DRAFT_KEY): it goes only once the note is saved
-		const where = async () => {
-			if (await card.count()) return 'in Notes';
-			const draft = await page.evaluate(() => localStorage.getItem('pallino.addDraft'));
-			return draft?.includes('Saved as the page went') ? 'in Add' : 'nowhere yet';
-		};
-		await expect.poll(where, { timeout: 15_000 }).not.toBe('nowhere yet');
-		if ((await where()) === 'in Add') {
-			await page.keyboard.press('n');
-			await expect(add.getByRole('textbox', { name: 'Note text' })).toContainText('Saved as the page went');
-			await expect(add.getByRole('textbox', { name: 'Note text' })).toContainText('Not to be lost');
-		}
+		const card = page.locator('[data-note]').filter({ hasText: 'Written as the page went' });
+		await expect(card).toBeVisible({ timeout: 15_000 });
+		await card.click();
+		await expect(page.locator('.pane')).toContainText('Not to be lost');
 	});
 
 	test('a draft older than its note is let go, and never takes the place of what is there', async ({ page }) => {

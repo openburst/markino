@@ -4,16 +4,16 @@
  * database's worker; a tab closed within that time took the last keys with it. Writing to localStorage is
  * synchronous, so the journal is there even when the save never reaches the database.
  *
- * Next time Pallino starts (or at once in another open tab), a draft is written into its note if the note is still as
+ * Next time Markino starts (or at once in another open tab), a draft is written into its note if the note is still as
  * the draft found it: the save never landed. If the note already has the draft, it landed. If it has changed in
- * another way since (another tab, the sync), what the draft changed is joined to what is there (mergeText.ts): neither
+ * another way since (another tab), what the draft changed is joined to what is there (mergeText.ts): neither
  * is lost. A draft without the text it started from (too long for the storage) is then older than what is there and is
  * let go: what is in the database is never overwritten with something older.
  *
  * No imports: the end-to-end tests read it too.
  */
 
-export const DRAFTS_KEY = 'pallino-note-drafts';
+export const DRAFTS_KEY = 'markino-note-drafts';
 
 /** A note's text as a page had it and never saved, and what the note was when the page started writing it. */
 export interface NoteDraft {

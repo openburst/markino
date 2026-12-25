@@ -13,10 +13,9 @@ import {
 
 const filter = (id: string, name: string, f: Partial<NoteFilters>): SavedNoteFilter => ({ id, name, filters: { ...NO_NOTE_FILTERS, ...f } });
 const shopping = filter('1', 'Shopping', { tag: 'shopping' });
-const open = filter('2', 'To finish', { pin: 'Pinned', content: 'Open' });
+const open = filter('2', 'To finish', { content: 'Open' });
 const both = withFilter(withFilter([], shopping), open);
 
-// the cases of SavedNoteFiltersTest.kt
 describe('the filters kept for Notes', () => {
 	it('are read back as they were', () => {
 		const all = withFilter(both, filter('3', 'Untagged', { tag: NO_TAG }));
@@ -62,7 +61,7 @@ describe('the filters kept for Notes', () => {
 
 	it('are called after what they let through, unless told', () => {
 		expect(suggestedName(shopping.filters)).toBe('#shopping');
-		expect(suggestedName(open.filters)).toBe('Pinned · With unchecked items');
+		expect(suggestedName(open.filters)).toBe('With unchecked items');
 		expect(suggestedName(NO_NOTE_FILTERS)).toBe('');
 	});
 });

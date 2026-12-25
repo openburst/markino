@@ -1,0 +1,150 @@
+{
+  "format": "markino-backup",
+  "version": 1,
+  "exportedAt": "2026-12-25T09:00:00.000Z",
+  "space": null,
+  "projects": [
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Thesis",
+      "icon": "school"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Recipes",
+      "icon": "leaf"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Travel",
+      "icon": "travel"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Reading",
+      "icon": "book"
+    }
+  ],
+  "notes": [
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Start here",
+      "body": "# Start here\n\nMarkino keeps your notes in **Markdown**: plain text, with marks you can read. You see them drawn as you write, and you find the marks again when the cursor is on their line.\n\n> [!TIP] Try it\n> Put the cursor in this callout, or at the end of this line.\n\n## Where things are\n\nYour space is the folder everything is in. Its **projects** are the folders inside it, and a note is in one of them or in *Loose*.\n\n```\n~/your-space/project/note.md\n```\n\n- Press `N` for a new note: it opens on a page of its own, in the folder you are in\n- Press `/` to search every note, and `Alt L` to go to a folder by its name\n- In a note, type `/` on an empty line for headings, tables, formulas and diagrams\n\n## Things to try\n\n- [x] Open a note\n- [ ] Write **bold**, *italic*, ==highlighted== and `code`\n- [ ] Give the note a #tag, wherever you like in the text\n- [ ] Paste a picture",
+      "pinned": false,
+      "tags": [
+        "markino"
+      ],
+      "projectId": null,
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Everything Markdown can do",
+      "body": "# Everything Markdown can do\n\n## A table\n\n| Mark | Drawn as | When |\n|:--|:-:|--:|\n| `**bold**` | **bold** | often |\n| `*italic*` | *italic* | at times |\n| `==mark==` | ==mark== | when it matters |\n\n## Code, in its colours\n\n```python\ndef words(note: str) -> int:\n    \"\"\"How many words a note has.\"\"\"\n    return len(note.split())\n```\n\n## A formula\n\nThe area under a bell curve is $\\sqrt{\\pi}$, that is:\n\n$$\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\n## A diagram\n\n```mermaid\nflowchart LR\n    Idea --> Note\n    Note --> Project\n    Project --> Something_finished\n```\n\n> [!WARNING]- A callout that is closed\n> It opens with a click on its title.",
+      "pinned": false,
+      "tags": [
+        "markino"
+      ],
+      "projectId": null,
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Thesis outline",
+      "body": "# Thesis outline\n\n1. Introduction\n2. Related work\n3. Method\n   - Federated learning on edge devices\n   - Privacy budget ==trade-offs==\n4. Results\n5. Conclusions\n\n- [x] Ask for the dataset\n- [ ] First draft of chapter 3",
+      "pinned": false,
+      "tags": [
+        "thesis"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Privacy budget",
+      "body": "# Privacy budget\n\nA mechanism $M$ is $\\varepsilon$-differentially private when, for every pair of neighbouring datasets:\n\n$$\n\\Pr[M(D) \\in S] \\le e^{\\varepsilon} \\cdot \\Pr[M(D') \\in S]\n$$\n\n> [!NOTE]\n> A smaller $\\varepsilon$ protects more, and costs accuracy.",
+      "pinned": false,
+      "tags": [
+        "thesis",
+        "maths"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Tiramisù",
+      "body": "# Tiramisù\n\n*Serves six, four hours in the fridge.*\n\n| What | How much |\n|:--|--:|\n| Mascarpone | 500 g |\n| Eggs | 5 |\n| Sugar | 100 g |\n| Savoiardi | 300 g |\n| Coffee | 3 cups |\n\n1. Beat the yolks with the sugar, then add the mascarpone\n2. Whip the whites and fold them in, from the bottom up\n3. Dip the savoiardi in **cold** coffee, one second a side\n4. Two layers, cocoa on top",
+      "pinned": false,
+      "tags": [
+        "dessert"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Bread, the slow way",
+      "body": "# Bread, the slow way\n\n- 500 g of flour, 350 g of water, 10 g of salt, 2 g of yeast\n- Fold it every half hour, four times\n- A night in the fridge\n- 250 °C for 25 minutes with the lid on, then 20 without",
+      "pinned": false,
+      "tags": [
+        "bread"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Lisbon in four days",
+      "body": "# Lisbon in four days\n\n- [x] Flights\n- [ ] A room in Graça\n- [ ] Tickets for Sintra\n\n## Day one\n\nAlfama on foot, then tram 28 **early**: by ten it is full.",
+      "pinned": false,
+      "tags": [
+        "trip"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a08",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "The Name of the Rose",
+      "body": "# The Name of the Rose\n\n> Books are not made to be believed, but to be subjected to inquiry.\n\nA detective story in an abbey, and a book about books.",
+      "pinned": false,
+      "tags": [
+        "novel"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a09",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Meeting notes",
+      "body": "# Meeting, @date\n\n**Who was there**\n\n## What we said\n\n- \n\n## What comes next\n\n- [ ] \n",
+      "pinned": false,
+      "tags": [],
+      "projectId": null,
+      "type": "template",
+      "archived": false
+    }
+  ]
+}

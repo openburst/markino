@@ -5,7 +5,7 @@ import { autoTitle, followedH1, leadingH1Title, noteStats, noteTags, noteTitleFr
 
 const styles = (s: string) =>
 	inlineSegments(s)
-		.filter((x) => x.bold || x.italic || x.underline || x.strike || x.highlight || x.code || x.tag || x.link || x.math)
+		.filter((x) => x.bold || x.italic || x.strike || x.highlight || x.code || x.tag || x.link || x.math)
 		.map((x) => ({ text: x.text, ...Object.fromEntries(Object.entries(x).filter(([k, v]) => k !== 'text' && v)) }));
 
 describe('inline Markdown', () => {
@@ -16,9 +16,9 @@ describe('inline Markdown', () => {
 		]);
 		expect(styles('***both***')).toEqual([{ text: 'both', bold: true, italic: true }]);
 		expect(styles('_under_ __bold__ ___both___')).toEqual([
-			{ text: 'under', underline: true },
+			{ text: 'under', italic: true },
 			{ text: 'bold', bold: true },
-			{ text: 'both', bold: true, underline: true }
+			{ text: 'both', bold: true, italic: true }
 		]);
 		expect(styles('~~gone~~ ==mark== `x = 1`')).toEqual([
 			{ text: 'gone', strike: true },
@@ -87,7 +87,7 @@ describe('blocks', () => {
 		expect(blocks[8].callout).toEqual({ kind: 'TIP', title: 'Bring water', fold: null });
 		expect(blocks[10].marker).toBe('kotlin');
 		expect(blocks[11].table?.aligns).toEqual(['Start', 'End']);
-		// footnotes are words, as on the phone: "[^1]: a note" is a paragraph, "text[^1]" keeps its mark
+		// footnotes are words: "[^1]: a note" is a paragraph, "text[^1]" keeps its mark
 		expect(blocks[13].text).toBe('[^1]: a note');
 		expect(blocks[12].text).toBe('text[^1]');
 	});

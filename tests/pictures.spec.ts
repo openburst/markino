@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, start, unlockNote } from './helpers';
+import { lockNote, markdownMode, newNote, SPACE, start, unlockNote, welcome } from './helpers';
 
 /* Pictures added to a note: chosen, pasted, dropped; kept in this browser, drawn, and exported with the notes. */
 
@@ -104,7 +104,7 @@ test.describe('Pictures of a note', () => {
 		await expect(page.locator('.preview')).toContainText('After it');
 		// its name is the hash of its bytes
 		const [name, hash] = await page.evaluate(async () => {
-			const cache = await caches.open('pallino-pictures-1');
+			const cache = await caches.open('markino-pictures-1');
 			const [key] = await cache.keys();
 			const bytes = await (await cache.match(key))!.arrayBuffer();
 			const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))];
@@ -205,21 +205,19 @@ test.describe('Pictures of a note', () => {
 		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
 		await lockNote(page);
 		await expect(shown(page)).toBeVisible();
-		await page.goto('/profile');
+		await page.goto('/settings');
 		const down = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'All notes as .pallino (.zip)' }).click();
+		await page.getByRole('button', { name: 'All notes as Markdown (.zip)' }).click();
 		const zip = readFileSync(await (await down).path());
 		// erased: the picture goes from this browser too
 		await page.getByRole('button', { name: 'Erase everything' }).click();
 		await page.getByRole('button', { name: 'Erase', exact: true }).click();
-		await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeVisible();
-		await expect.poll(() => page.evaluate(() => caches.has('pallino-pictures-1'))).toBe(false);
-		const welcome = page.getByRole('dialog', { name: 'Welcome to Pallino' });
-		await welcome.getByLabel('First name').fill('Gabriele');
-		await welcome.getByLabel('Last name').fill('Groppo');
-		await welcome.getByRole('button', { name: 'Start empty' }).click();
-		await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
-		await page.goto('/profile');
+		await expect(welcome(page)).toBeVisible();
+		await expect.poll(() => page.evaluate(() => caches.has('markino-pictures-1'))).toBe(false);
+		await welcome(page).getByLabel('Name your space').fill(SPACE);
+		await welcome(page).getByRole('button', { name: 'Start empty' }).click();
+		await expect(welcome(page)).toBeHidden();
+		await page.goto('/settings');
 		const back = page.waitForEvent('filechooser');
 		await page.getByRole('button', { name: 'Import notes…' }).click();
 		await (await back).setFiles({ name: 'notes.zip', mimeType: 'application/zip', buffer: zip });
@@ -232,39 +230,29 @@ test.describe('Pictures of a note', () => {
 	});
 });
 
-test('Add keeps a new picture editable before saving and reopening', async ({ page }) => {
+test('a new note keeps its picture, and how wide it is, once opened again', async ({ page }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByRole('textbox', { name: 'Note text' }).fill('Photo notes');
-	await page.keyboard.press('Control+End');
+	await newNote(page, 'Photo notes');
 	const chooser = page.waitForEvent('filechooser');
 	await bar(page).getByRole('button', { name: 'Picture' }).click();
 	await (await chooser).setFiles({ name: 'camera.png', mimeType: 'image/png', buffer: await png(page, 600, 300) });
-	const grip = add.getByRole('slider', { name: 'Picture width' });
+	const grip = page.getByRole('slider', { name: 'Picture width' });
 	await grip.press('Home');
 	await expect(grip).toHaveAttribute('aria-valuenow', '20');
-	await add.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('article', { name: 'Photo notes' })).toBeVisible();
 	await page.reload();
 	await expect(page.locator('.cm-live-picture img')).toBeVisible();
 	await markdownMode(page);
-	await expect(page.locator('.cm-content')).toContainText(/!\[\]\(img\/\w+\.webp\) <!-- pallino: width=20% -->/);
+	await expect(page.locator('.cm-content')).toContainText(/!\[\]\(img\/\w+\.webp\) <!-- markino: width=20% -->/);
 });
 
 test('a picture stays on the page, can be selected as a unit and is never opened by a click', async ({ page, context }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByRole('textbox', { name: 'Note text' }).fill('Photo journal');
-	await page.keyboard.press('Control+End');
+	await newNote(page, 'Photo journal');
 	const chooser = page.waitForEvent('filechooser');
 	await bar(page).getByRole('button', { name: 'Picture' }).click();
 	await (await chooser).setFiles({ name: 'book.png', mimeType: 'image/png', buffer: await png(page, 600, 300) });
-	await expect(add.locator('.cm-live-picture img')).toBeVisible();
-	await add.getByRole('button', { name: 'Save' }).click();
+	await expect(page.locator('.cm-live-picture img')).toBeVisible();
 	await expect(page.getByRole('article', { name: 'Photo journal' })).toBeVisible();
 	const url = page.url();
 	const image = page.locator('.cm-live-picture img');

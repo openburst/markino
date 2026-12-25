@@ -4,7 +4,6 @@
 	import { dateLabel, dayOfMoment, clockLabel, timeOfMoment } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { ALL } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
@@ -15,16 +14,14 @@
 	let confirmEmpty = $state(false);
 	$effect(() => app.trash.observeTrash().subscribe((v) => (entries = v)));
 
+	/** What a project gets back with it: its notes, which are in Loose meanwhile. */
 	function what(e: Trashed): string {
-		const parts = [];
-		if (e.tasks.length) parts.push(`${e.tasks.length} ${e.tasks.length === 1 ? 'task' : 'tasks'}`);
-		if (e.notes.length) parts.push(`${e.notes.length} ${e.notes.length === 1 ? 'note' : 'notes'}`);
-		if (e.projects.length) parts.push(`${e.projects.length} ${e.projects.length === 1 ? 'project' : 'projects'}`);
-		return parts.join(', ');
+		const n = e.members.length;
+		return e.project && n > 0 ? ` · its ${n === 1 ? 'note goes' : `${n} notes go`} back to it` : '';
 	}
 </script>
 
-<WorkspaceBar scope={ALL} section="home" utility="trash" />
+<WorkspaceBar utility="trash" />
 
 {#if confirmEmpty}
 	<ConfirmDialog
@@ -53,7 +50,7 @@
 				<li>
 					<div class="what">
 						<span class="label">{e.label}</span>
-						<span class="sub">{dateLabel(dayOfMoment(e.at))}, {clockLabel(timeOfMoment(e.at))}{what(e) ? ` · ${what(e)}` : ''}</span>
+						<span class="sub">{dateLabel(dayOfMoment(e.at))}, {clockLabel(timeOfMoment(e.at))}{what(e)}</span>
 					</div>
 					<div class="row-actions">
 						<button onclick={() => app.trash.restore(e.id).then((ok) => ok && toast(`Put back ${e.label}`))}><Icon name="undo" size={16} />Put back</button>
@@ -78,7 +75,7 @@
 	.content {
 		width: min(100% - var(--workspace-gutter) * 2, 900px);
 		margin-inline: auto;
-		padding: clamp(20px, 4vh, 48px) 0 56px;
+		padding: clamp(20px, 4vh, 48px) 0 calc(56px + var(--safe-bottom));
 	}
 	.page-head {
 		display: flex;

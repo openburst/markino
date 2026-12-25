@@ -78,7 +78,7 @@
 
 <style>
 	.timeline {
-		--on: var(--ink);
+		--on: var(--text);
 		--quiet: color-mix(in srgb, var(--text) 16%, transparent);
 		--goes: 0.2s cubic-bezier(0.3, 0, 0.1, 1);
 		position: absolute;

@@ -9,7 +9,7 @@ import { blocksField, focusEffect, liveHandlers, reveal, revealChanged, writable
 
 /**
  * The line that keeps a list's ticked at the bottom (DONE_LAST) is out of sight, with its line break: the list's
- * button says it (LiveMarkdown.kt). On the cursor's line, it is as written. The cursor goes over it in one step, and
+ * button says it. On the cursor's line, it is as written. The cursor goes over it in one step, and
  * Backspace or Delete beside it takes it with the line break, the two lines seen joining.
  */
 function hiddenLines(state: EditorState): DecorationSet {

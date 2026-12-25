@@ -49,7 +49,7 @@ const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 /** The notes of [files] go into [space] with the pictures they show: what came, in words. */
 export async function importNoteFiles(app: AppContainer, files: readonly ImportFile[], space: { id: SpaceId; name: string }): Promise<string> {
 	const { notes, pictures, missing } = await app.transfer.importNotes(files, space.id);
-	if (notes === 0) return 'No notes there: Pallino reads .md, .txt and .pallino files, their folder, or a zip of them';
+	if (notes === 0) return 'No notes there: Markino reads .md and .txt files (and Pallino’s), their folder, or a zip of them';
 	const came = `Imported ${many(notes, 'note')}${pictures > 0 ? ` and ${many(pictures, 'picture')}` : ''} into ${space.name}`;
 	if (missing === 0) return came;
 	const alone = files.every((f) => !f.path.includes('/') && !/\.zip$/i.test(f.path));

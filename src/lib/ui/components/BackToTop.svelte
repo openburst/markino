@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
 
-	/** Takes a list back to its top, on its bottom left, once it has scrolled (common/ListButtons.kt). On a phone. */
+	/** Takes a list back to its top, on its bottom left, once it has scrolled. On a phone. */
 	let { shown, onclick }: { shown: boolean; onclick: () => void } = $props();
 </script>
 
@@ -11,7 +11,7 @@
 	.top {
 		position: absolute;
 		left: 16px;
-		bottom: 18px;
+		bottom: calc(18px + var(--safe-bottom));
 		z-index: 4;
 		width: 44px;
 		height: 44px;

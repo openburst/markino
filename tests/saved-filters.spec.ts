@@ -37,7 +37,7 @@ test.describe('The filters kept for Notes', () => {
 		await expect(chip).toHaveAttribute('aria-pressed', 'true');
 		// the archive and the templates have none
 		await page.goto('/notes?archived=1');
-		await expect(page.getByRole('heading', { name: 'Archived notes', level: 1 })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Archive', level: 1 })).toBeVisible();
 		await expect(saved(page)).toHaveCount(0);
 	});
 
@@ -46,7 +46,6 @@ test.describe('The filters kept for Notes', () => {
 		await page.goto('/notes');
 		await keepChecklist(page, 'My checklists');
 		await saved(page).getByRole('button', { name: 'My checklists', exact: true }).click();
-		await page.locator('[data-folder]').filter({ hasText: 'University' }).click();
 		await page.locator('[data-folder]').filter({ hasText: 'Thesis' }).click();
 		await expect(page).toHaveURL(/project=/);
 		const project = new URL(page.url()).searchParams.get('project');
@@ -54,7 +53,7 @@ test.describe('The filters kept for Notes', () => {
 		await expect(page).toHaveURL(/content=Checklist/);
 		expect(new URL(page.url()).searchParams.get('project')).toBe(project);
 
-		// a tag of one space: kept there, not shown in a space without it
+		// kept on a tag, it is there while a note has it
 		await page.goto('/notes');
 		await page.getByRole('button', { name: /^Filters/ }).click();
 		const sheet = page.getByRole('dialog', { name: 'Filters' });
@@ -64,15 +63,17 @@ test.describe('The filters kept for Notes', () => {
 		await sheet.getByRole('button', { name: 'Save filter' }).click();
 		await page.getByRole('dialog', { name: 'Save filter' }).getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(saved(page).getByRole('button', { name: words, exact: true })).toBeVisible();
-		await page.goto('/spaces');
-		await page.getByRole('button', { name: 'New space' }).click();
-		await page.getByRole('dialog', { name: 'New space' }).getByLabel('Name').fill('Empty one');
-		await page.getByRole('dialog', { name: 'New space' }).getByRole('button', { name: 'Create' }).click();
-		// made, its page opens; the new folder is available from Notes
-		await expect(page.getByRole('dialog', { name: 'New space' })).toBeHidden();
+		// the last note with it goes: the filter is kept, and not shown
+		for (const n of [words]) {
+			for (;;) {
+				const card = page.locator('[data-note]').first();
+				if (!(await saved(page).getByRole('button', { name: n, exact: true }).count())) break;
+				await card.click({ button: 'right' });
+				await page.getByRole('menu').getByRole('menuitem', { name: 'Archive', exact: true }).click();
+				await page.waitForTimeout(300);
+			}
+		}
 		await page.goto('/notes');
-		await page.locator('[data-folder]').filter({ hasText: 'Empty one' }).click();
-		await expect(page).toHaveURL(/\/notes\?space=/);
 		await expect(saved(page).getByRole('button', { name: 'My checklists', exact: true })).toBeVisible();
 		await expect(saved(page).getByRole('button', { name: words, exact: true })).toHaveCount(0);
 	});

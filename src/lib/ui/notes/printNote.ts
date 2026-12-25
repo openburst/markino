@@ -97,8 +97,7 @@ pre, table, .callout { break-inside: avoid; }
 .long { break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .footnote { font-size: 0.85em; color: #3b3b45; border-top: 0.6pt solid #dedee6; padding-top: 5px; }
 .note > .footnote + .footnote { border-top: 0; padding-top: 0; margin-top: 2pt; }
-.b { font-weight: 700; } .i { font-style: italic; } .u { text-decoration: underline; } .s { text-decoration: line-through; }
-.u.s { text-decoration: underline line-through; }
+.b { font-weight: 700; } .i { font-style: italic; } .s { text-decoration: line-through; }
 .hl { background: #ffe68f; color: #1b1b21; padding: 0 2px; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .code, .math { font-size: 0.88em; background: #efeff4; padding: 0.5px 4px; border-radius: 4px; }
 .math.drawn { font-family: inherit; font-size: inherit; background: none; padding: 0; }
@@ -291,7 +290,7 @@ async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	}
 
 	const article = el('article', 'note');
-	// a note is its text, its first heading leading (since the phone's 0.20)
+	// a note is its text, its first heading leading
 	for (const b of blocks) {
 		const node = blockNode(b, diagrams);
 		if (node) article.append(node);

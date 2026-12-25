@@ -1,0 +1,126 @@
+{
+  "format": "markino-backup",
+  "version": 1,
+  "exportedAt": "2026-11-04T09:00:00.000Z",
+  "space": {
+    "id": "5e0a1c2d-0000-4000-8000-000000000001",
+    "name": "From the file"
+  },
+  "projects": [
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Thesis",
+      "icon": "school"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Exams",
+      "icon": "school"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Paperwork",
+      "icon": "briefcase"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "name": "Charity dinner",
+      "icon": "heart"
+    }
+  ],
+  "notes": [
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Thesis ideas",
+      "body": "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
+      "pinned": false,
+      "tags": [
+        "thesis",
+        "research"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Charity dinner – menu",
+      "body": "- [x] Taste the starters with the caterer\n- [ ] Choose the vegetarian main\n\nDessert: **tiramisù** or fruit",
+      "pinned": false,
+      "tags": [
+        "dinner"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Passport renewal",
+      "body": "Book the slot online. Bring ==two photos== and the old passport.",
+      "pinned": false,
+      "tags": [],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Algorithms – midterm topics",
+      "body": "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow",
+      "pinned": false,
+      "tags": [
+        "exam"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Sponsors to contact",
+      "body": "- Bakery near the station\n- Bookshop on the main square\n- University bar",
+      "pinned": false,
+      "tags": [
+        "sponsors",
+        "dinner"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Gift ideas for Marta",
+      "body": "- Film camera\n- Cooking class",
+      "pinned": false,
+      "tags": [],
+      "projectId": null,
+      "type": "note",
+      "archived": false
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
+      "title": "Dinner menu ideas",
+      "body": "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting",
+      "pinned": false,
+      "tags": [
+        "dinner"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note",
+      "archived": false
+    }
+  ]
+}

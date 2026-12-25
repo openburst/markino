@@ -31,14 +31,14 @@ function slowDatabase() {
 			observeEdits: () => edits,
 			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => resolve(n), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
 			commit: async () => {},
-			toggleTodo: async (n: Note) => void toggled.push(n.body)
+			toggleTodo: async (n: Note) => void toggled.push(n.body),
+			discard: async (id: NoteId) => void discarded.push(id)
 		},
-		spaces: { observeSpaces: () => new StateFlow([]) },
-		projects: { observeProjects: () => new StateFlow([]) },
-		tasks: { observeNoteTasks: () => new StateFlow([]) }
+		projects: { observeProjects: () => new StateFlow([]) }
 	} as unknown as AppContainer;
 	const toggled: string[] = [];
-	return { app, note, edits, saves, toggled };
+	const discarded: NoteId[] = [];
+	return { app, note, edits, saves, toggled, discarded };
 }
 
 const settle = async () => {
@@ -257,5 +257,37 @@ describe('a note being written, with a database that takes its time', () => {
 		expect(db.saves[5].note.title).toBe('Another name');
 		db.saves[5].done();
 		await p6;
+	});
+});
+
+describe('a note just made', () => {
+	const NEW: Note = { ...NOTE, title: 'New note', body: '' };
+	const open = async (note: Note, fresh = true) => {
+		const db = slowDatabase();
+		db.note.value = note;
+		const vm = new NoteViewModel(db.app, ID, fresh);
+		await settle();
+		return { db, vm };
+	};
+
+	it('goes when it is left with nothing written, once', async () => {
+		const { db, vm } = await open(NEW);
+		await vm.discardIfEmpty();
+		await vm.dispose();
+		expect(db.discarded).toEqual([ID]);
+	});
+
+	it('stays with a text, or with a name given to it', async () => {
+		for (const note of [{ ...NEW, body: 'One line' }, { ...NEW, title: 'Ideas' }]) {
+			const { db, vm } = await open(note);
+			await vm.dispose();
+			expect(db.discarded).toEqual([]);
+		}
+	});
+
+	it('is only one made for this page: an old empty note stays', async () => {
+		const { db, vm } = await open(NEW, false);
+		await vm.dispose();
+		expect(db.discarded).toEqual([]);
 	});
 });

@@ -1,5 +1,5 @@
 /*
- * The icons a project can have (logic/projects/ProjectIconKeys.kt), by the key kept in Project.icon, in the order the
+ * The icons a project can have, by the key kept in Project.icon, in the order the
  * picker shows them; ui/projects/projectIcons.ts draws each one. A key is never renamed or reused: backups keep it.
  */
 
@@ -51,9 +51,4 @@ export function suggestProjectIcon(name: string): ProjectIconKey | null {
 		if (key) return key;
 	}
 	return null;
-}
-
-/** Whether [key] is an icon this version knows (a backup from a later one can have others: they are kept, drawn as the folder). */
-export function knowsProjectIcon(key: string): key is ProjectIconKey {
-	return (PROJECT_ICONS as readonly string[]).includes(key);
 }

@@ -1,16 +1,10 @@
 <script lang="ts">
-	import { whenLabel } from '$lib/logic/dates';
-	import type { SearchType } from '$lib/logic/search/Search';
 	import { snippetPieces } from '$lib/logic/search/snippet';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { shell } from '$lib/ui/context';
-	import { paletteOf } from '$lib/ui/theme/palettes';
 	import { onMount } from 'svelte';
 	import { useSearch } from './useSearch.svelte';
 
 	let { query = $bindable(), onclose }: { query: string; onclose: () => void } = $props();
-	const { app, vm } = shell();
 
 	let field: HTMLInputElement;
 	onMount(() => {
@@ -19,8 +13,7 @@
 	});
 	let suggestions: HTMLDivElement;
 	const search = useSearch({ query: () => query, onresults: () => (suggestions.scrollTop = 0), onleave: () => onclose() });
-	const { results, hits, recent, spaces, spaceChoice, active } = $derived(search);
-	const { go, spaceOf } = search;
+	const { hits, recent, active, nothing } = $derived(search);
 
 	function keydown(e: KeyboardEvent) {
 		if (e.isComposing) return;
@@ -35,51 +28,29 @@
 	}
 </script>
 
-<!-- Shift+Tab reaches the filters from the input. Tab switches to folders. -->
+<!-- Tab switches to folders. -->
 <div class="suggestions" bind:this={suggestions}>
-	<div class="types" role="radiogroup" aria-label="Search in">
-		{#each [['all', 'Everything'], ['tasks', 'Tasks'], ['notes', 'Notes']] as [id, label] (id)}
-			<button onmousedown={(e) => e.preventDefault()} role="radio" aria-checked={vm.searchType === id} onclick={() => (vm.searchType = id as SearchType)}>{label}</button>
-		{/each}
-	</div>
-	{#if spaces.length > 1}
-		<div class="types" role="radiogroup" aria-label="Space">
-			<button onmousedown={(e) => e.preventDefault()} role="radio" aria-checked={spaceChoice == null} onclick={() => (vm.searchSpace = null)}>Every space</button>
-			{#each spaces as sp (sp.id)}
-				<button onmousedown={(e) => e.preventDefault()} role="radio" aria-checked={spaceChoice === sp.id} onclick={() => (vm.searchSpace = sp.id)}
-					><SpaceIcon space={sp} size={15} />{sp.name}</button
-				>
-			{/each}
-		</div>
+	{#if query.trim() === ''}
+		{#if recent.length > 0}
+			<div class="recent" aria-label="Recent">
+				<p class="hint">Recent</p>
+				{#each recent as r (r)}
+					<button class="again" onclick={() => { query = r; field.focus(); }}><Icon name="clock" size={16} />{r}</button>
+				{/each}
+			</div>
+		{:else}<p class="hint">Words of a note: in its title, its text or its #tags.</p>{/if}
 	{/if}
-	{#if query.trim() === '' && recent.length > 0}
-		<div class="recent" aria-label="Recent">
-			<p class="hint">Recent</p>
-			{#each recent as r (r)}
-				<button class="again" onclick={() => { query = r; field.focus(); }}><Icon name="clock" size={16} />{r}</button>
-			{/each}
-		</div>
-	{/if}
-	{#if results?.query.interpretation}<p class="hint">{results.query.interpretation}</p>{/if}
 	<ul id="search-results" class="hits" role="listbox" aria-label="Results">
-		{#each hits as hit, i (hit.kind === 'task' ? hit.task.id : hit.note.id)}
-			{@const sp = spaceOf(hit.kind === 'task' ? hit.task.space : hit.note.space)}
+		{#each hits as hit, i (hit.id)}
 			<li id={'hit-' + i} role="option" aria-selected={i === active}>
-				<button tabindex="-1" class:active={i === active} onclick={() => go(hit)} onmousemove={() => (search.active = i)}>
-					<span class="mark" style:background={paletteOf(sp).container} style:color={paletteOf(sp).dark}>
-						<Icon name={hit.kind === 'task' ? 'tasks' : 'notes'} size={16} />
-					</span>
+				<button tabindex="-1" class:active={i === active} onclick={() => search.go(hit)} onmousemove={() => (search.active = i)}>
+					<span class="mark"><Icon name="noteDoc" size={16} /></span>
 					<span class="what">
-						<span class="title" class:done={hit.kind === 'task' && hit.task.done}>{hit.kind === 'task' ? hit.task.title : hit.note.title}</span>
-						<span class="sub"
-							>{sp?.name ?? ''}{hit.kind === 'task' && whenLabel(hit.task, app.clock.today()) ? ` · ${whenLabel(hit.task, app.clock.today())}` : ''}{hit.kind ===
-								'note' && hit.note.archived
-								? ' · archived'
-								: ''}</span
-						>
-						{#if hit.kind === 'note' && hit.note.snippet}
+						<span class="title">{hit.title}</span>
+						{#if hit.archived}<span class="sub">Archived</span>{/if}
+						{#if hit.snippet}
 							<span class="snippet"
-								>{#each snippetPieces(hit.note.snippet) as p, pi (pi)}{#if p.marked}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span
+								>{#each snippetPieces(hit.snippet) as p, pi (pi)}{#if p.marked}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span
 							>
 						{/if}
 					</span>
@@ -87,11 +58,11 @@
 			</li>
 		{/each}
 	</ul>
-	{#if results?.nothing}<p class="hint empty">Nothing found.</p>{/if}
+	{#if nothing}<p class="hint empty">Nothing found.</p>{/if}
 </div>
 <input bind:this={field} bind:value={query} aria-label="Search" role="combobox" aria-controls="search-results"
 	aria-autocomplete="list" aria-expanded="true" aria-activedescendant={hits[active] ? 'hit-' + active : undefined}
-	placeholder="Search tasks and notes" autocomplete="off" enterkeyhint="search" onkeydown={keydown} />
+	placeholder="Search your notes" autocomplete="off" enterkeyhint="search" onkeydown={keydown} />
 
 <style>
 	input {
@@ -104,13 +75,6 @@
 		font-size: 14px;
 		min-width: 0;
 	}
-	.types {
-		display: flex;
-		gap: 6px;
-		flex-wrap: wrap;
-		padding: 4px;
-	}
-	.types :global(.shape) { vertical-align: -2px; margin-right: 6px; }
 	.recent {
 		display: flex;
 		flex-direction: column;
@@ -130,23 +94,6 @@
 	}
 	.again:hover {
 		background: var(--chip);
-	}
-	.types button {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		border-radius: 999px;
-		padding: 5px 10px;
-		font-size: 13px;
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-weight: 500;
-	}
-	.types button[aria-checked='true'] {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--on-accent);
 	}
 	.hint {
 		margin: 8px;
@@ -185,6 +132,8 @@
 		align-items: center;
 		justify-content: center;
 		flex: none;
+		background: var(--neutral-container);
+		color: var(--text);
 	}
 	.what {
 		display: flex;
@@ -197,10 +146,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.title.done {
-		text-decoration: line-through;
-		color: var(--faint);
 	}
 	.sub {
 		font-size: 13px;

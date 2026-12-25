@@ -1,9 +1,7 @@
 /// <reference lib="webworker" />
 import sqlite3InitModule, { type Database, type PreparedStatement, type Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import { NothingToChange, type ChangeHint, type OpenResult, type Request, type SqlValue, type Statement, type TxResult, type WorkerMessage } from './protocol';
-import { prepare } from './schema';
-import { SqliteSyncStore } from '$lib/data/sync/local/SqliteSyncStore';
-import { SCHEMA_VERSION } from './schema.generated';
+import { SCHEMA_VERSION, prepare } from './schema';
 import { dropSearchIndex, indexNotes, prepareSearchIndex, searchIndexComplete } from './webSchema';
 
 /*
@@ -22,7 +20,6 @@ let db: Database;
 /** The one opening: every message waits on the same one, so the pool is installed once. */
 let opening: Promise<OpenResult> | null = null;
 const statements = new Map<string, PreparedStatement>();
-let syncStore: SqliteSyncStore | null = null;
 
 function post(message: WorkerMessage) {
 	self.postMessage(message);
@@ -33,14 +30,14 @@ async function openPool(): Promise<Database | null> {
 	for (let attempt = 0; attempt < 12; attempt++) {
 		try {
 			const pool = await sqlite3.installOpfsSAHPoolVfs({
-				name: 'pallino',
-				directory: '.pallino-db',
+				name: 'markino',
+				directory: '.markino-db',
 				initialCapacity: 6,
 				// a failure must never take the stored files with it; a retry must really try again
 				preserveOnInitFailure: true,
 				forceReinitIfPreviouslyFailed: attempt > 0
 			} as Parameters<Sqlite3Static['installOpfsSAHPoolVfs']>[0]);
-			return new pool.OpfsSAHPoolDb('/pallino.sqlite3');
+			return new pool.OpfsSAHPoolDb('/markino.sqlite3');
 		} catch (e) {
 			const message = String((e as Error)?.message ?? e);
 			// no OPFS at all (an old browser, a private window): no point in waiting
@@ -86,7 +83,7 @@ function prepareSearch(delay = INDEX_AFTER_MS) {
 			setTimeout(step, 0);
 		} catch (e) {
 			// searches go on reading the texts; the next start tries again
-			console.error('Pallino: the search index could not be made', e);
+			console.error('Markino: the search index could not be made', e);
 		}
 	};
 	const start = () => {
@@ -94,7 +91,7 @@ function prepareSearch(delay = INDEX_AFTER_MS) {
 		try {
 			if (prepareSearchIndex(db)) step();
 		} catch (e) {
-			console.error('Pallino: the search index could not be made', e);
+			console.error('Markino: the search index could not be made', e);
 		}
 	};
 	// a complete index only needs its triggers there, at once; making one (a change to the schema, then every note)
@@ -167,8 +164,7 @@ function runTransaction(list: Statement[], tables: Set<string>, changed: (n: num
 	db.transaction(() => {
 		for (const st of list) {
 			const table = WRITE_RE.exec(st.sql)?.[1]?.toLowerCase();
-			// temp.sync_quiet is no table anyone observes
-			if (table && table !== 'temp') tables.add(table);
+			if (table) tables.add(table);
 			if (st.bind && st.bind.length > 0) {
 				const s = prepared(st.sql);
 				try {
@@ -183,40 +179,6 @@ function runTransaction(list: Statement[], tables: Set<string>, changed: (n: num
 			changed(n);
 		}
 	});
-}
-
-/** The calls the page may make of the sync's store; what the account sends is applied quietly. */
-const SYNC_CALLS = new Set([
-	'account',
-	'cursor',
-	'initialized',
-	'epoch',
-	'pending',
-	'state',
-	'sharing',
-	'reset',
-	'startKinds',
-	'declarePictures',
-	'forAccount',
-	'forget',
-	'readSpaces',
-	'assignSpaces',
-	'prepareProjects',
-	'prepareNotes',
-	'prepareTasks',
-	'apply',
-	'uploads',
-	'pictureHeld',
-	'pictureRefused',
-	'pictureAway'
-]);
-
-function sync(call: string, args: unknown[]): unknown {
-	if (!SYNC_CALLS.has(call)) throw new Error(`No sync call ${call}`);
-	syncStore ??= new SqliteSyncStore(db);
-	const { value, tables } = syncStore.transaction(() => (syncStore![call as 'state'] as (...a: unknown[]) => unknown)(...args), call === 'apply');
-	if (tables.length > 0) post({ type: 'changed', tables });
-	return value;
 }
 
 self.onmessage = async (e: MessageEvent<{ id: number; request: Request }>) => {
@@ -235,9 +197,6 @@ self.onmessage = async (e: MessageEvent<{ id: number; request: Request }>) => {
 					break;
 				case 'export':
 					result = sqlite3.capi.sqlite3_js_db_export(db);
-					break;
-				case 'sync':
-					result = sync(request.call, request.args);
 					break;
 			}
 		}

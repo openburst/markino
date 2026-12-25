@@ -129,7 +129,6 @@ export const theme = EditorView.baseTheme({
 	'.cm-live-callout-box .hl': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21' },
 	'.cm-live-callout-box .b': { fontWeight: '700' },
 	'.cm-live-callout-box .i': { fontStyle: 'italic' },
-	'.cm-live-callout-box .u': { textDecoration: 'underline' },
 	'.cm-live-callout-box .s': { textDecoration: 'line-through' },
 	'.cm-live-callout-box .code': { fontFamily: 'var(--code-font)', fontSize: '0.9em' },
 	'.cm-live-callout-box a': { color: 'inherit' },
@@ -145,7 +144,7 @@ export const theme = EditorView.baseTheme({
 	'.cm-live-faint': { opacity: '0.55' },
 	'.cm-live-bold': { fontWeight: '700' },
 	'.cm-live-italic': { fontStyle: 'italic' },
-	'.cm-live-underline, .cm-live-link': { textDecoration: 'underline', textUnderlineOffset: '2px' },
+	'.cm-live-link': { textDecoration: 'underline', textUnderlineOffset: '2px' },
 	'.cm-live-strike': { textDecoration: 'line-through' },
 	'.cm-live-highlight': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21', borderRadius: '2px' },
 	'span.cm-live-code': {

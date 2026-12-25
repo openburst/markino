@@ -1,6 +1,6 @@
 /*
- * The Markdown of a line, as Pallino reads it (logic/notes/MarkdownInline.kt): **bold**, *italic*, ***both***,
- * _underline_, __bold__, ___bold and underlined___, ~~strike~~, ==highlight==, `code`, $formulas$, links, #tags.
+ * The Markdown of a line, as Markino reads it: **bold**, *italic*, ***both***, the same with _, ~~strike~~,
+ * ==highlight==, `code`, $formulas$, links, #tags.
  *
  * The Kotlin version is one regular expression with possessive quantifiers, which JavaScript doesn't have
  * (docs/WEB.md, risk 1). Here it is a scanner that tries the same constructs in the same order at each position, and
@@ -14,7 +14,6 @@ export interface Seg {
 	text: string;
 	bold?: boolean;
 	italic?: boolean;
-	underline?: boolean;
 	highlight?: boolean;
 	strike?: boolean;
 	tag?: boolean;
@@ -428,7 +427,6 @@ export function inlineSegments(s: string, refs: References = NO_REFERENCES, dept
 					...seg,
 					bold: seg.bold || add.bold,
 					italic: seg.italic || add.italic,
-					underline: seg.underline || add.underline,
 					strike: seg.strike || add.strike,
 					highlight: seg.highlight || add.highlight
 				});
@@ -468,8 +466,7 @@ export function inlineSegments(s: string, refs: References = NO_REFERENCES, dept
 			}
 			case 'Style':
 				if (p.style === '#') out.push({ text: v, tag: true });
-				else if (p.style === '*') styled(p.marks, { bold: p.marks >= 2, italic: p.marks !== 2 });
-				else if (p.style === '_') styled(p.marks, p.marks === 3 ? { bold: true, underline: true } : p.marks === 2 ? { bold: true } : { underline: true });
+				else if (p.style === '*' || p.style === '_') styled(p.marks, { bold: p.marks >= 2, italic: p.marks !== 2 });
 				else if (p.style === '~') styled(2, { strike: true });
 				else if (p.style === '=') styled(2, { highlight: true });
 				break;

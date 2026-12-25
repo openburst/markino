@@ -1,7 +1,6 @@
 /*
- * The commands the phone's formula library (huarangmeng/latex) knows and KaTeX doesn't, written with what KaTeX has,
- * drawn the way the phone draws them where it can: a note's formula should look alike on both. Any other unknown
- * command is drawn as its name (math.ts), never as an error.
+ * Commands of LaTeX that KaTeX doesn't know, written with what KaTeX has. Any other unknown command is drawn as its name
+ * (math.ts), never as an error.
  */
 
 const text = (s: string) => `\\text{${s}}`;

@@ -3,45 +3,20 @@
 	import { phone } from '$lib/ui/phone.svelte';
 
 	/**
-	 * The first start on this browser (ui/welcome on Android): who you are, and whether to begin with the demo, empty,
-	 * or with a backup from the phone. Signing in instead asks only for the account: its name is the one Profile shows.
+	 * The first start on this browser: the space everything will be in, named by who writes in it, and whether to begin with
+	 * the demo, empty, or with a backup.
 	 */
 	const { app, toast } = shell();
-	let first = $state('');
-	let last = $state('');
+	let name = $state('');
 	let busy = $state(false);
 	let error = $state('');
 	let fileInput = $state<HTMLInputElement>();
-	// a computer new to someone who has an account: everything comes from it
-	let signingIn = $state(false);
-	let login = $state('');
-	let password = $state('');
 
-	async function signIn() {
-		busy = true;
-		error = '';
-		const r = await app.cloud.signIn(login, password);
-		busy = false;
-		if (!r.ok) {
-			const { errorText } = await import('$lib/data/account/CloudAccount');
-			error = errorText(r.error);
-			return;
-		}
-		password = '';
-		// the account's name is the one Profile shows (signIn put it there); a profile without one asks for it
-		toast('Signed in: your tasks and notes are on their way');
-	}
-
-	async function start(withDemo: boolean) {
-		if (!first.trim()) return;
+	async function run(f: () => Promise<void>) {
 		busy = true;
 		error = '';
 		try {
-			if (withDemo) {
-				const demo = (await import('../../../../demo/pallino-demo.json?raw')).default;
-				await app.transfer.importBackup(demo);
-			}
-			await app.settings.update((s) => ({ ...s, firstName: first.trim(), lastName: last.trim() }));
+			await f();
 		} catch (e) {
 			error = String((e as Error).message ?? e);
 		} finally {
@@ -49,59 +24,45 @@
 		}
 	}
 
-	async function restore(file: File) {
-		busy = true;
-		error = '';
-		try {
+	const start = (withDemo: boolean) =>
+		run(async () => {
+			if (!name.trim()) return;
+			// the notes first: the space, once there, closes this page
+			if (withDemo) await app.transfer.importBackup((await import('../../../../demo/markino-demo.json?raw')).default);
+			await app.space.create(name);
+		});
+
+	const restore = (file: File) =>
+		run(async () => {
 			const r = await app.transfer.importBackup(await file.text());
-			// a backup with settings brings the name too; one without keeps what was typed here
-			if (first.trim()) await app.settings.update((s) => (s.firstName ? s : { ...s, firstName: first.trim(), lastName: last.trim() }));
-			toast(`Added ${r.tasks} tasks and ${r.notes} notes`);
-		} catch (e) {
-			error = String((e as Error).message ?? e);
-		} finally {
-			busy = false;
-		}
-	}
+			// a backup brings its space's name too; what was typed here is the one meant
+			if (name.trim()) await app.space.create(name);
+			toast(`Added ${r.notes} ${r.notes === 1 ? 'note' : 'notes'}`);
+		});
 </script>
 
-<div class="welcome" role="dialog" aria-modal="true" aria-label="Welcome to Pallino">
+<div class="welcome" role="dialog" aria-modal="true" aria-label="Welcome to Markino">
 	<form
 		class="card"
 		onsubmit={(e) => {
 			e.preventDefault();
-			if (!signingIn) void start(false);
-			else if (login.trim() && password && !busy) void signIn();
+			void start(false);
 		}}
 	>
 		<img src="/icons/icon-192.png" alt="" width="72" height="72" />
-		<h1>Welcome to Pallino</h1>
-		{#if signingIn}
-			<!-- the name comes with the account: only what signs in -->
-			<p>Sign in to Pallino Cloud: your name, tasks and notes come from the account.</p>
-			<div class="names">
-				<!-- svelte-ignore a11y_autofocus -->
-				<input bind:value={login} placeholder="Username or email" aria-label="Username or email" autofocus autocomplete="username" />
-				<input bind:value={password} type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" />
-			</div>
-			<div class="actions">
-				<button type="submit" class="primary" disabled={busy || !login.trim() || !password}>Sign in to Pallino Cloud</button>
-			</div>
-			<button type="button" class="link" disabled={busy} onclick={() => ((signingIn = false), (error = ''))}>Start without an account</button>
-		{:else}
-			<p>Tasks and notes on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
-			<div class="names">
-				<!-- svelte-ignore a11y_autofocus -->
-				<input bind:value={first} placeholder="First name" aria-label="First name" autofocus autocomplete="given-name" />
-				<input bind:value={last} placeholder="Last name" aria-label="Last name" autocomplete="family-name" />
-			</div>
-			<div class="actions">
-				<button type="button" class="primary" disabled={!first.trim() || busy} onclick={() => start(true)}>Start with the demo</button>
-				<button type="submit" class="secondary" disabled={!first.trim() || busy}>Start empty</button>
-			</div>
-			<button type="button" class="link" disabled={busy} onclick={() => fileInput?.click()}>Restore a backup from the phone…</button>
-			<button type="button" class="link" disabled={busy} onclick={() => ((signingIn = true), (error = ''))}>I have a Pallino Cloud account: sign in…</button>
-		{/if}
+		<h1>Welcome to Markino</h1>
+		<p>Your notes, in Markdown, on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
+		<label>
+			Name your space
+			<!-- svelte-ignore a11y_autofocus -->
+			<input bind:value={name} placeholder="Second brain, Studio, University…" autofocus autocomplete="off" maxlength="40" />
+		</label>
+		<p class="path" aria-hidden="true">~/<b>{name.trim() || '…'}</b>/project/note.md</p>
+		<div class="actions">
+			<button type="submit" class="primary" disabled={!name.trim() || busy}>Start empty</button>
+			<button type="button" class="secondary" disabled={!name.trim() || busy} onclick={() => start(true)}>Start with the demo</button>
+		</div>
+		<button type="button" class="link" disabled={busy} onclick={() => fileInput?.click()}>Restore a backup…</button>
 		<input
 			bind:this={fileInput}
 			type="file"
@@ -154,14 +115,34 @@
 		color: var(--muted);
 		font-size: 15px;
 	}
-	.names {
-		display: flex;
-		gap: 10px;
+	label {
+		display: grid;
+		gap: 7px;
 		margin-top: 8px;
+		color: var(--muted);
+		font-size: 13.5px;
+		font-weight: 550;
+		text-align: left;
+	}
+	/* where a note will be, as the name is written */
+	.path {
+		overflow: hidden;
+		color: var(--faint);
+		font: 13px var(--code-font);
+		text-align: left;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.path b {
+		color: var(--text);
+		font-weight: 600;
 	}
 	input {
-		flex: 1;
+		width: 100%;
 		min-width: 0;
+		color: var(--text);
+		font-family: inherit;
+		font-weight: 400;
 		border: 0;
 		background: var(--chip);
 		border-radius: 14px;
@@ -206,7 +187,7 @@
 	.error {
 		color: var(--danger);
 	}
-	/* a page of its own in the brand's colours, as the Android app's first one */
+	/* on a phone, a page of its own in the brand's colours */
 	@media (max-width: 860px) {
 		.welcome {
 			padding: 0;
@@ -233,9 +214,6 @@
 		h1 {
 			margin: 0;
 			font-size: 28px;
-		}
-		.names {
-			flex-direction: column;
 		}
 		input {
 			min-height: 52px;

@@ -1,7 +1,7 @@
 import type { ProjectIconKey } from '$lib/logic/projects/projectIcons';
 
 /*
- * How a project's icon (Project.icon, one of PROJECT_ICONS) is drawn (ui/projects/ProjectIcons.kt and Icons.kt):
+ * How a project's icon (Project.icon, one of PROJECT_ICONS) is drawn:
  * 24 × 24 with a 2 px stroke, as Icon.svelte's. Icon.svelte has each under "project-<key>"; a folder when it has none.
  */
 

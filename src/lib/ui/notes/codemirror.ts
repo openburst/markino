@@ -34,7 +34,7 @@ import { textOf } from './docText';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
- * (docs/WEB.md §2). Enter continues lists, to-dos and quotes, as on the phone (continueLists).
+ * (docs/WEB.md §2). Enter continues lists, to-dos and quotes (continueLists).
  * Loaded on demand, in its own chunk.
  */
 
@@ -492,8 +492,7 @@ function deleteLetter(view: EditorView): boolean {
 
 const formatKeys = [
 	{ key: 'Mod-b', run: (view: EditorView) => format(view, { mark: 'bold' }), preventDefault: true },
-	{ key: 'Mod-i', run: (view: EditorView) => format(view, { mark: 'italic' }), preventDefault: true },
-	{ key: 'Mod-u', run: (view: EditorView) => format(view, { mark: 'underline' }), preventDefault: true }
+	{ key: 'Mod-i', run: (view: EditorView) => format(view, { mark: 'italic' }), preventDefault: true }
 ];
 
 /** Moving a line up from the first one, or down from the last, does nothing: the browser would scroll the page away. */

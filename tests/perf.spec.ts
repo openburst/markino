@@ -78,41 +78,11 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	}
 	const measures: Record<string, number> = {};
 
-	// 1. opening from the cache to the Tasks list with its data (the service worker serves the app)
-	await page.goto(`/tasks?today=${TODAY}`);
-	await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 30_000 });
-	await page.reload();
-	await page.waitForFunction(() => window.__firstTask != null, null, { timeout: 30_000 });
-	measures.openToTasksMs = await page.evaluate(() => window.__firstTask!);
-
-	// 2. a click on a filter: the list changes within 100 ms, without long tasks
-	await page.waitForTimeout(500);
-	const before = await page.evaluate(() => performance.now());
-	measures.filterClickMs = await page.evaluate(async () => {
-		const subtitle = () => document.querySelector('.task-heading p')?.textContent ?? '';
-		const was = subtitle();
-		const button = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next 7 days')!;
-		const t0 = performance.now();
-		button.click();
-		while (subtitle() === was) await new Promise((r) => requestAnimationFrame(r));
-		return performance.now() - t0;
-	});
-	await page.waitForTimeout(300);
-	measures.filterLongTaskMs = await worstSince(page, before);
-
-	// 3. a key in the list: the next task opens
-	const keyStart = await page.evaluate(() => performance.now());
-	measures.keyFrameMs = await framesDuring(page, async () => {
-		await page.keyboard.press('j');
-		await page.waitForTimeout(400);
-	});
-	measures.keyLongTaskMs = await worstSince(page, keyStart);
-
-	// 4. a note of 150 KB, locked: the editor drawn as Live, only read, the lines in sight
+	// 1. a note of 150 KB, locked: the editor drawn as Live, only read, the lines in sight
 	await page.goto(`/notes?today=${TODAY}&view=all`);
 	await expect(page.locator('[data-note]').first()).toBeVisible();
-	// locked, only read (a note opens written, Live, since the phone's 0.22)
-	await page.evaluate((id) => localStorage.setItem('pallino.noteModes', JSON.stringify({ [id]: [1, 'l', Date.now()] })), BIG_NOTE);
+	// locked, only read (a note opens written, Live)
+	await page.evaluate((id) => localStorage.setItem('markino.noteModes', JSON.stringify({ [id]: [1, 'l', Date.now()] })), BIG_NOTE);
 	const previewStart = await page.evaluate(() => performance.now());
 	measures.previewFrameMs = await framesDuring(page, async () => {
 		// from its card, as a click in the app; from a link of ours if the card isn't drawn (a long list)
@@ -132,7 +102,7 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	measures.previewLongTaskMs = await worstSince(page, previewStart);
 	measures.previewBlocks = await page.locator('.preview .cm-line, .preview .cm-live-embed').count();
 
-	// 5. typing in that note, unlocked, Live: no frame over 50 ms
+	// 2. typing in that note, unlocked, Live: no frame over 50 ms
 	await page.getByRole('button', { name: 'Unlock to write' }).click();
 	await expect(page.locator('.cm-content')).toBeVisible();
 	await page.locator('.cm-content').click();
@@ -152,11 +122,7 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	await info.attach('measures', { body: JSON.stringify(measures, null, 2), contentType: 'application/json' });
 	console.log(`${browserName}${browserName === 'chromium' && slowdown > 1 ? ` (CPU ${slowdown}× slower)` : ''}:`, measures);
 
-	expect.soft(measures.openToTasksMs, 'open from the cache to the Tasks list').toBeLessThan(1000);
-	expect.soft(measures.filterClickMs, 'a filter click').toBeLessThan(100);
 	if (browserName === 'chromium') {
-		expect.soft(measures.filterLongTaskMs, 'long task after a filter click').toBeLessThanOrEqual(50);
-		expect.soft(measures.keyLongTaskMs, 'long task after a key').toBeLessThanOrEqual(50);
 		expect.soft(measures.typingLongTaskMs, 'long task while typing in 150 KB').toBeLessThanOrEqual(50);
 	}
 	expect.soft(measures.typingFrameMs, 'frames while typing in 150 KB').toBeLessThanOrEqual(50);

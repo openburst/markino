@@ -2,7 +2,7 @@ import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 
 /**
  * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a reusable
- * Markdown template. Any other type read (one the phone writes) is a note.
+ * Markdown template. Any other type read is a note.
  */
 export type NoteType = 'note' | 'template';
 
@@ -38,9 +38,8 @@ export interface NoteHeader extends Omit<Note, 'body'> {
 	filterTags: string[];
 }
 
-/** How many notes a space has in a project (or none): out of the archive, templates aside. */
+/** How many notes a project has (or none of them): out of the archive, templates aside. */
 export interface NoteCount {
-	space: SpaceId;
 	project: ProjectId | null;
 	count: number;
 }
@@ -50,4 +49,19 @@ export const NOTE_PREVIEW_CHARS = 701;
 
 export type NewNote = Omit<Note, 'id' | 'createdAt' | 'tags'> & { tags?: string[] };
 
-export const isTemplate = (n: Note) => n.type === 'template';
+/** The tags of a note: three at most. */
+export const MAX_TAGS = 3;
+
+/** [tags] without repeats (whatever the case), the first [MAX_TAGS] of them. */
+export function capTags(tags: string[]): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const t of tags) {
+		const k = t.toLowerCase();
+		if (seen.has(k)) continue;
+		seen.add(k);
+		out.push(t);
+		if (out.length === MAX_TAGS) break;
+	}
+	return out;
+}

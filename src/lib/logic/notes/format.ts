@@ -1,12 +1,12 @@
 /*
  * What the bar of the note's editor does to the text: marks around words (bold, highlight…), what starts a line (a
- * heading, a to-do…), and blocks of their own (a table, a callout…). Pallino's Markdown (markdownInline.ts): *italic*,
- * _underlined_, **bold**, ~~struck~~, ==highlighted==, `code`. Pure: the lines touched go in, one change comes out.
+ * heading, a to-do…), and blocks of their own (a table, a callout…). Markino's Markdown (markdownInline.ts): *italic*,
+ * **bold**, ~~struck~~, ==highlighted==, `code`. Pure: the lines touched go in, one change comes out.
  */
 import { letterOf } from './letteredLists';
 import { wrapPieces } from './wrapMarks';
 
-export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code';
+export type Mark = 'bold' | 'italic' | 'strike' | 'highlight' | 'code';
 export type LineKind = 'text' | 'h1' | 'h2' | 'h3' | 'todo' | 'bullet' | 'number' | 'letter' | 'quote';
 
 /** [from, to) of the text replaced by [insert], and what is selected then, counted in the new text. */
@@ -18,7 +18,7 @@ export interface TextEdit {
 	end: number;
 }
 
-export const MARKS: Readonly<Record<Mark, string>> = { bold: '**', italic: '*', underline: '_', strike: '~~', highlight: '==', code: '`' };
+export const MARKS: Readonly<Record<Mark, string>> = { bold: '**', italic: '*', strike: '~~', highlight: '==', code: '`' };
 
 // ---- marks around words ----
 
@@ -77,9 +77,7 @@ export function markedIn(line: string, mark: Mark): { from: number; to: number; 
 		case 'bold':
 			return [...of('*', [2, 3]), ...of('_', [2, 3])];
 		case 'italic':
-			return of('*', [1, 3]);
-		case 'underline':
-			return of('_', [1, 3]);
+			return [...of('*', [1, 3]), ...of('_', [1, 3])];
 		case 'strike':
 			return of('~', [2]);
 		case 'highlight':

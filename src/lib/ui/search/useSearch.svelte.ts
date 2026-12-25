@@ -1,26 +1,23 @@
 import { onDestroy } from 'svelte';
 import { goto } from '$app/navigation';
-import type { Task } from '$lib/data/tasks/Task';
-import { readSearch, searchResults, searchTasks, searchesNotes, type NoteHit, type SearchResults } from '$lib/logic/search/Search';
+import { searchWords, type NoteHit } from '$lib/logic/search/Search';
 import { shell } from '$lib/ui/context';
-import { ALL, noteHref, taskHref } from '$lib/ui/navigation';
+import { noteHref } from '$lib/ui/navigation';
 
 /** How long after the last key the search runs: typing never waits for it. */
 const WAIT_MS = 100;
-/** The results shown of each kind. */
+/** The results shown. */
 const SHOWN = 40;
 
-export type Hit = { kind: 'task'; task: Task } | { kind: 'note'; note: NoteHit };
-
 /**
- * The search of the bar on a computer and of its page on a phone: the answers to [query] in the types and the space
- * chosen, and the last searches. Called as a component starts. [onresults]: other answers are shown; [onleave]: one of
- * them is about to be opened, once it is done.
+ * The search of the bar on a computer and of its page on a phone: the notes that answer [query], and the last searches.
+ * Called as a component starts. [onresults]: other answers are shown; [onleave]: one of them is about to be opened, once
+ * it is done.
  */
 export function useSearch({ query, onresults, onleave }: { query: () => string; onresults?: () => void; onleave?: () => void | Promise<void> }) {
-	const { app, vm } = shell();
+	const { app } = shell();
 
-	// the last three searches, as on the phone (the setting recentSearches, in the backups too)
+	// the last three searches (the setting recentSearches, in the backups too)
 	let recent = $state.raw<string[]>([]);
 	const stopValues = app.settings.observeValues().subscribe((v) => {
 		try {
@@ -46,24 +43,22 @@ export function useSearch({ query, onresults, onleave }: { query: () => string; 
 		return () => clearTimeout(pause);
 	});
 
-	let tasks = $state.raw<Task[]>([]);
-	onDestroy(app.tasks.observeTasks().subscribe((v) => (tasks = v)));
-	let results = $state.raw<SearchResults | null>(null);
+	/** The notes found, and whether they answer something: nothing asked finds nothing, and isn't "nothing found". */
+	let hits = $state.raw<NoteHit[]>([]);
+	let answered = $state(false);
 	let active = $state(0);
-	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
-	const spaceChoice = $derived(spaces.length > 1 && spaces.some((sp) => sp.id === vm.searchSpace) ? vm.searchSpace : null);
 
-	// Enter can start the pending lookup immediately. Ignore old worker replies after typing or changing mode.
+	// Enter can start the pending lookup immediately. Ignore old worker replies after typing.
 	let lookup: (() => Promise<void>) | undefined;
 	let first = true;
 	$effect(() => {
-		const q = readSearch(query(), vm.searchType, spaceChoice, spaces, app.clock.today());
-		const all = tasks;
+		const words = searchWords(query());
 		let pending: Promise<void> | undefined;
 		async function run() {
-			const notes: NoteHit[] = searchesNotes(q) ? await app.notes.search(q.words, q.space, SHOWN) : [];
+			const found = words.length > 0 ? await app.notes.search(words, SHOWN) : [];
 			if (lookup === start) {
-				results = searchResults(q, searchTasks(q, all).slice(0, SHOWN), notes);
+				hits = found;
+				answered = words.length > 0;
 				active = 0;
 				onresults?.();
 			}
@@ -78,37 +73,23 @@ export function useSearch({ query, onresults, onleave }: { query: () => string; 
 		};
 	});
 
-	const hits = $derived.by<Hit[]>(() => {
-		if (!results) return [];
-		const out: Hit[] = [];
-		if (results.showTasks) for (const t of results.taskMatches) out.push({ kind: 'task', task: t });
-		if (results.showNotes) for (const n of results.noteMatches) out.push({ kind: 'note', note: n });
-		return out;
-	});
-
-	async function go(hit: Hit | undefined) {
+	async function go(hit: NoteHit | undefined) {
 		if (!hit) return;
 		remember(query());
 		await onleave?.();
-		if (hit.kind === 'task') void goto(taskHref(ALL, hit.task.id));
-		else void goto(noteHref(hit.note.id));
+		void goto(noteHref(hit.id));
 	}
 
 	return {
 		get recent() {
 			return recent;
 		},
-		get results() {
-			return results;
-		},
 		get hits() {
 			return hits;
 		},
-		get spaces() {
-			return spaces;
-		},
-		get spaceChoice() {
-			return spaceChoice;
+		/** What is asked was looked for, and no note has it. */
+		get nothing() {
+			return answered && hits.length === 0;
 		},
 		/** The result Enter opens. */
 		get active() {
@@ -117,7 +98,6 @@ export function useSearch({ query, onresults, onleave }: { query: () => string; 
 		set active(i: number) {
 			active = i;
 		},
-		spaceOf: (id: string) => spaces.find((s) => s.id === id),
 		go,
 		/** Enter: the result chosen among the answers to what is written now, even typed a moment ago. */
 		async enter() {

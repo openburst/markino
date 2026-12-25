@@ -4,7 +4,7 @@
 	import { projectIconName } from './projectIcons';
 
 	/**
-	 * The icons a project can have (ui/projects/ProjectIconGrid.kt), the one it has lit, and None: a click on one gives it
+	 * The icons a project can have, the one it has lit, and None: a click on one gives it
 	 * ([onpick], "" for none). ← → ↑ ↓ go through them, Esc closes ([onclose]).
 	 */
 	let { name, icon, onpick, onclose }: { name: string; icon: string; onpick: (icon: string) => void; onclose: () => void } = $props();
@@ -74,7 +74,7 @@
 		background: color-mix(in srgb, var(--text) 8%, transparent);
 	}
 	button.on {
-		background: var(--accent, var(--main));
-		color: var(--on-accent, #fff);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 </style>

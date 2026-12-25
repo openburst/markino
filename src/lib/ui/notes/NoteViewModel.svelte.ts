@@ -1,14 +1,9 @@
 import type { AppContainer } from '$lib/app/AppContainer';
-import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
+import type { NoteId, ProjectId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
-import type { Space } from '$lib/data/spaces/Space';
-import type { Task } from '$lib/data/tasks/Task';
-import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
+import { noteFileName, noteMarkdown } from '$lib/data/transfer/NoteFiles';
 import type { SavedFile } from '$lib/data/transfer/NoteBundle';
-import { pictureBytes } from './pictures';
-import { first } from '$lib/data/Flow';
-import { TASK_REF_OPEN } from '$lib/logic/notes/noteTaskRefs';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
 import { hasAutoTitle, autoTitle, followedH1, leadingH1Title } from '$lib/logic/notes/NoteLanguage';
 import { mergeText } from '$lib/logic/notes/mergeText';
@@ -24,20 +19,17 @@ export interface NoteUiState {
 	title: string;
 	autoTitle: boolean;
 	leadingH1: boolean;
-	space: Space | null;
 	project: Project | null;
 	edited: string;
-	linkedTasks: number;
 	/** What its name would be, taken from its text: what Rename left empty gives it. */
 	textTitle: string;
-	spaces: Space[];
-	/** The projects of the note's space, for its project to be chosen. */
+	/** The projects there are, for its own to be chosen. */
 	projects: Project[];
 }
 
 const SAVE_DELAY = 350;
 
-/** One note's page (ui/notes/NoteViewModel.kt): what is written is saved a moment after the last key. */
+/** One note's page: what is written is saved a moment after the last key. */
 export class NoteViewModel {
 	uiState = $state.raw<NoteUiState>({
 		loaded: false,
@@ -48,22 +40,14 @@ export class NoteViewModel {
 		title: '',
 		autoTitle: false,
 		leadingH1: false,
-		space: null,
 		project: null,
 		edited: '',
-		linkedTasks: 0,
 		textTitle: '',
-		spaces: [],
 		projects: []
 	});
 
 	private note: Note | null = null;
-	private spaces: Space[] = [];
 	private projects: Project[] = [];
-	/** The tasks attached to this note: the text doesn't wait for them, a file of the note does. */
-	private tasks: Task[] = [];
-	private tasksRead: Promise<void>;
-	private tasksArrived!: () => void;
 	private edits = new Map<NoteId, number>();
 	private draft: { title?: string; body?: string } = {};
 	/**
@@ -75,24 +59,26 @@ export class NoteViewModel {
 	private typedTitle: string | null = null;
 	private inFlight: Promise<boolean> | null = null;
 	private saveFailed = false;
+	private discarded = false;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
 	private dirty = false;
 	private readonly stops: (() => void)[] = [];
 	private readonly clockTimer: ReturnType<typeof setInterval>;
 
+	/** [fresh]: the note was made a moment ago for this page, and goes if it is left with nothing written. */
 	constructor(
 		private readonly app: AppContainer,
-		readonly id: NoteId
+		readonly id: NoteId,
+		private readonly fresh = false
 	) {
-		this.tasksRead = new Promise((resolve) => (this.tasksArrived = resolve));
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			this.seen |= 1 << bit;
 			this.compute();
 		};
 		this.stops.push(
-			// this note alone, with its text, and its own tasks: never every note's text, nor every task
+			// this note alone, with its text: never every note's
 			app.notes.observeNote(id).subscribe((v) =>
 				got(0, () => {
 					const before = this.note;
@@ -101,15 +87,8 @@ export class NoteViewModel {
 					if (before && v && !this.saving) this.rebase(before.body, v.body);
 				})
 			),
-			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
-			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
-			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v))),
-			app.tasks.observeNoteTasks(id).subscribe((v) =>
-				got(4, () => {
-					this.tasks = v;
-					this.tasksArrived();
-				})
-			)
+			app.projects.observeProjects().subscribe((v) => got(1, () => (this.projects = v))),
+			app.notes.observeEdits().subscribe((v) => got(2, () => (this.edits = v)))
 		);
 		// "Edited 2 min ago" moves on by itself
 		this.clockTimer = setInterval(() => this.compute(), 30_000);
@@ -131,6 +110,17 @@ export class NoteViewModel {
 		this.stops.forEach((s) => s());
 		this.journal();
 		await this.finishEditing();
+		await this.discardIfEmpty();
+	}
+
+	/** A note made for this page and left with nothing written: it was never there. */
+	async discardIfEmpty(): Promise<void> {
+		const n = this.note;
+		if (!this.fresh || this.discarded || !n || n.body.trim() !== '' || (n.title !== 'New note' && n.title !== 'New template')) return;
+		if (this.draft.body != null || this.draft.title != null) return;
+		this.discarded = true;
+		dropDraft(localDrafts(), this.id);
+		await this.app.notes.discard(this.id);
 	}
 
 	/**
@@ -176,8 +166,8 @@ export class NoteViewModel {
 	}
 
 	/**
-	 * The text being written started from [base]; the note's is now [text], changed elsewhere meanwhile (another tab, the
-	 * sync): the two are joined, and what is written goes on from there. The editor takes in only what differs.
+	 * The text being written started from [base]; the note's is now [text], changed elsewhere meanwhile (another tab): the
+	 * two are joined, and what is written goes on from there. The editor takes in only what differs.
 	 */
 	private rebase(base: string, text: string) {
 		if (this.draft.body != null) this.draft.body = mergeText(base, this.draft.body, text);
@@ -202,7 +192,7 @@ export class NoteViewModel {
 
 	/**
 	 * Its name (Rename, in its menu): never shown over a note's text, it is the file's when the note is saved, and how
-	 * Search, its tasks and templates call it. Left empty, it is taken from the text again and follows it.
+	 * Search and the lists call it. Left empty, it is taken from the text again and follows it.
 	 */
 	async rename(name: string) {
 		this.setTitle(name);
@@ -290,35 +280,26 @@ export class NoteViewModel {
 		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? this.saving?.body ?? n.body }, line);
 	}
 
-	/** Puts the note in project [project] of its space, or in none. */
+	/** Puts the note in project [project], or in none. */
 	async setProject(project: ProjectId | null) {
 		if (!(await this.flush())) return;
 		const n = this.note;
-		if (n && n.projectId !== project && (project == null || this.projects.some((p) => p.id === project && p.space === n.space)))
+		if (n && n.projectId !== project)
 			void this.app.notes.update({ ...n, projectId: project }, n);
 	}
 
-	async moveTo(space: SpaceId) {
-		if (!(await this.flush())) return;
-		const n = this.note;
-		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null }, n);
-	}
-
-	/** The note as a file: its .pallino (front matter and text) or plain Markdown; in a zip with its pictures, if any. */
-	async exportFile(format: 'pallino' | 'md'): Promise<SavedFile | null> {
-		await this.tasksRead;
+	/** The note as a Markdown file; in a zip with its pictures, if any. */
+	async exportFile(): Promise<SavedFile | null> {
 		const n = this.note;
 		if (!n) return null;
-		const project = this.projects.find((p) => p.id === n.projectId)?.name ?? null;
-		// the tasks of its blocks can be any, attached to other notes
-		const all = n.body.includes(TASK_REF_OPEN) ? await first(this.app.tasks.observeTasks()) : this.tasks;
+		const project = this.projects.find((p) => p.id === n.projectId);
 		const { bundleNote } = await import('$lib/data/transfer/NoteBundle');
-		return bundleNote(noteFileName(n, format), noteExport(n, this.tasks, project, format, all), (file) => pictureBytes(this.app, n.space, file));
+		return bundleNote(noteFileName(n), noteMarkdown(n, project?.name), (file) => this.app.attachments.bytes(file));
 	}
 
 	private scheduled = false;
 
-	/** A burst of changes (the five flows at start, a save and its echo) draws once. */
+	/** A burst of changes (the three flows at start, a save and its echo) draws once. */
 	private compute() {
 		if (this.scheduled) return;
 		this.scheduled = true;
@@ -329,8 +310,8 @@ export class NoteViewModel {
 	}
 
 	private computeNow() {
-		// the note, its space and project, when it was edited; its tasks (a count in the footer) can come after
-		if ((this.seen & 0b1111) !== 0b1111) return;
+		// the note, its project, when it was edited
+		if (this.seen !== 0b111 || this.discarded) return;
 		const n = this.note;
 		if (!n) {
 			this.uiState = { ...this.uiState, loaded: true, missing: true, note: null };
@@ -354,13 +335,10 @@ export class NoteViewModel {
 			title,
 			autoTitle: auto,
 			leadingH1: h1 != null && title.trim() === h1,
-			space: this.spaces.find((s) => s.id === n.space) ?? null,
 			project: this.projects.find((p) => p.id === n.projectId) ?? null,
 			edited,
-			linkedTasks: this.tasks.length,
 			textTitle: autoTitle(body),
-			spaces: this.spaces,
-			projects: this.projects.filter((p) => p.space === n.space)
+			projects: this.projects
 		};
 	}
 }

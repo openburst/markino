@@ -2,8 +2,8 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 
 	/**
-	 * A note's name (RenameNoteDialog.kt), from its ⋯: never shown over its text, it is the file's name when the note is
-	 * saved, and how Search and its tasks call it; a template's is what is typed after "@". Left empty, it is taken from
+	 * A note's name, from its ⋯: never shown over its text, it is the file's name when the note is
+	 * saved, and how Search calls it; a template's is what is typed after "@". Left empty, it is taken from
 	 * the text ([fromText]) and follows it.
 	 */
 	let {
@@ -35,7 +35,7 @@
 		<p {id}>
 			{template
 				? 'Its name is what you type after @ to insert it in a note.'
-				: 'The name isn’t shown over the text: it is the file’s name when you save it, and how Search and tasks call it.'}
+				: 'The name isn’t shown over the text: it is the file’s name when you save it, and how Search calls it.'}
 			Left empty, it follows the text: “{fromText}”.
 		</p>
 		<!-- svelte-ignore a11y_autofocus -->

@@ -29,7 +29,7 @@ export function recoverNoteDrafts(app: AppContainer): () => void {
 				dropDraft(storage, id, draft);
 			} catch (e) {
 				// kept for the next start
-				console.error('Pallino: a draft could not be saved', e);
+				console.error('Markino: a draft could not be saved', e);
 			}
 		}
 	};

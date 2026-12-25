@@ -3,7 +3,7 @@ import type { LocalStore } from '$lib/data/local/LocalStore';
 import { settingsFromRows, settingsToRows, type AppSettings } from '../AppSettings';
 import type { SettingsRepository } from '../SettingsRepository';
 
-/** The preferences, in Room's settings table under Android's keys, so a backup moves them between the two. */
+/** The preferences, one row each in the settings table. */
 export class SqliteSettingsRepository implements SettingsRepository {
 	private readonly settings: Flow<AppSettings>;
 

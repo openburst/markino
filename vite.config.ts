@@ -20,21 +20,6 @@ const katexWoff2Only: Plugin = {
 	}
 };
 
-// The shared Kotlin/JS core keeps its name in the build: the size check (scripts/check-size.mjs) reports it apart from
-// the first visit's JavaScript, as it does the database's worker, since it loads beside the database. Every other
-// chunk name (workers and SSR included) is left alone.
-const coreChunk: Plugin = {
-	name: 'kotlin-core-chunk',
-	apply: 'build',
-	outputOptions(output) {
-		const names = output.chunkFileNames;
-		output.chunkFileNames = (chunk) => {
-			const pattern = typeof names === 'function' ? names(chunk) : (names ?? 'chunks/[hash].js');
-			return chunk.name === 'kotlinCore' && pattern.endsWith('/chunks/[hash].js') ? pattern.replace('[hash]', '[name].[hash]') : pattern;
-		};
-	}
-};
-
 /**
  * What is in static/, each file with a hash of what it holds: the service worker (src/service-worker) downloads one
  * again only when it has changed (Mermaid alone is 3.5 MB), and not with every version of the app.
@@ -56,16 +41,14 @@ const staticRevisions: Plugin = {
 export default defineConfig({
 	plugins: [
 		katexWoff2Only,
-		coreChunk,
 		staticRevisions,
 		/*
 		 * A single-page app (no server rendering): the build is static files, with index.html as the fallback for every
-		 * route, so the Go server (pallino-cloud) can embed it with //go:embed and serve it next to /v1.
+		 * route: any server of files can serve it.
 		 *
-		 * CSP: what the plan asks (docs/WEB.md): only our own scripts, plus 'wasm-unsafe-eval' to compile SQLite's
+		 * CSP (docs/WEB.md): only our own scripts, plus 'wasm-unsafe-eval' to compile SQLite's
 		 * WebAssembly. Styles need 'unsafe-inline' (CodeMirror and Svelte set style attributes); images may come from the
-		 * web (a picture linked in a note). In production the Go server sends the same policy as a header. The hash is
-		 * Mermaid's, which draws the notes' diagrams in a frame that inherits this policy (src/lib/ui/notes/diagrams.ts).
+		 * web (a picture linked in a note), and nothing is sent anywhere. The hash is Mermaid's, which draws the notes' diagrams in a frame that inherits this policy (src/lib/ui/notes/diagrams.ts).
 		 */
 		sveltekit({
 			adapter: adapter({ fallback: 'index.html', precompress: false, strict: true }),
@@ -80,7 +63,7 @@ export default defineConfig({
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:', 'https:'],
 					'font-src': ['self'],
-					'connect-src': ['self', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai'],
+					'connect-src': ['self'],
 					'manifest-src': ['self'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
@@ -98,14 +81,11 @@ export default defineConfig({
 		assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined)
 	},
 	server: {
-		// one origin with pallino-cloud in development: /v1 goes to the local Go server
-		proxy: { '/v1': 'http://localhost:8080' },
 		// A worktree may link its dependencies to the main checkout. Vite resolves the real paths of WASM and fonts.
 		fs: { allow: ['demo', realpathSync('node_modules')] }
 	},
 	test: {
 		include: ['src/**/*.test.ts'],
-		setupFiles: ['src/vitest.setup.ts'],
 		environment: 'node'
 	}
 });

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { lockNote, markdownMode, start } from './helpers';
 
-/* Templates, as on the phone: the library in Notes, Save as template, Use template, "@" and a template's name. */
+/* Templates: the library in Notes, Save as template, Use template, "@" and a template's name. */
 
 test.describe('Templates', () => {
 	test('a note saved as a template is in Templates, and using it makes a note of its own', async ({ page }) => {

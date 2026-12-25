@@ -3,7 +3,7 @@
 	import { drawFormula } from './math';
 
 	/**
-	 * A line's pieces as DOM nodes: the text is always a text node, never HTML (Pallino's Markdown takes no HTML,
+	 * A line's pieces as DOM nodes: the text is always a text node, never HTML (Markino's Markdown takes no HTML,
 	 * docs/MARKDOWN.md). Built with plain DOM calls rather than a template per piece: a paragraph of thousands of
 	 * styled words (a note of 150 KB) costs a loop, not thousands of reactive blocks. A link opens in a new tab, only
 	 * for http(s), mailto and tel (webAddress keeps no other).
@@ -14,7 +14,6 @@
 			let cls = '';
 			if (s.bold) cls += ' b';
 			if (s.italic) cls += ' i';
-			if (s.underline) cls += ' u';
 			if (s.strike) cls += ' s';
 			if (s.highlight) cls += ' hl';
 			if (s.code) cls += ' code';
@@ -90,14 +89,8 @@
 	.inline :global(.i) {
 		font-style: italic;
 	}
-	.inline :global(.u) {
-		text-decoration: underline;
-	}
 	.inline :global(.s) {
 		text-decoration: line-through;
-	}
-	.inline :global(.u.s) {
-		text-decoration: underline line-through;
 	}
 	.inline :global(.hl) {
 		background: var(--highlight);

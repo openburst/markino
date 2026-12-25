@@ -2,10 +2,10 @@
  * Where a note was left on this computer: the cursor, and the line at the top of the screen. The note opens there the
  * next time, to read or to write. Kept in this browser only (localStorage), a convenience: without it a note opens at
  * its start, as a note never opened does. Lines are the text's own, from 0; the cursor's line is known again by its
- * words when lines came or went above it (the note written on the phone meanwhile).
+ * words when lines came or went above it (the note written in another tab meanwhile).
  */
 
-export const PLACES_KEY = 'pallino.notePlaces';
+export const PLACES_KEY = 'markino.notePlaces';
 /** The notes whose place is kept: the ones left last. */
 const KEPT = 300;
 

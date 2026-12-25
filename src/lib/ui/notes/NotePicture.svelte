@@ -5,9 +5,8 @@
 	import { notePictures, type PictureState } from './pictures';
 
 	/**
-	 * A picture of a note, as wide as the page, in the room its size keeps (known from the account, or 4:3 until it is)
-	 * so that nothing moves when it comes; its caption under it (NotePictures.kt). One not in this browser yet is its
-	 * room until it arrives from Pallino Cloud, asked again every half minute while the note is open. While the note is
+	 * A picture of a note, as wide as the page, in the room its size keeps (4:3 until it is known) so that nothing moves
+	 * when it comes; its caption under it. One that isn't in this browser is its room, and says so. While the note is
 	 * written its caption is a field, saved as it is typed.
 	 */
 	let { path, caption, width = 100, resize, recaption, leaveCaption }: {
@@ -130,7 +129,6 @@
 	let shown = $state<PictureState>(known?.shown ?? { kind: pictures ? 'waiting' : 'none' });
 	/** Its size, or the shape of its room until it is known. */
 	let size = $state(known?.size ?? { width: 4, height: 3 });
-	let retry: ReturnType<typeof setTimeout> | null = null;
 	let gone = false;
 
 	async function load(f: string) {
@@ -141,18 +139,10 @@
 		const s = await pictures.load(f);
 		if (gone || f !== file) return;
 		if (s.kind !== shown.kind || (s.kind === 'here' && shown.kind === 'here' && s.url !== shown.url)) shown = s;
-		if (s.kind === 'waiting') retry = setTimeout(() => void load(f), 30_000);
 	}
 
-	$effect(() => {
-		const f = file;
-		if (retry) clearTimeout(retry);
-		void load(f);
-	});
-	onDestroy(() => {
-		gone = true;
-		if (retry) clearTimeout(retry);
-	});
+	$effect(() => void load(file));
+	onDestroy(() => (gone = true));
 	const label = $derived(words.trim() || 'Picture');
 </script>
 
@@ -178,9 +168,9 @@
 					<button type="button" class="add" onclick={writeCaption}>Add a caption</button>
 				{/if}
 			{:else}
-				<div class="room" style:aspect-ratio="{size.width} / {size.height}" role="img" aria-label={shown.kind === 'waiting' ? `${label}, on its way` : `${label}, not on this computer`}>
+				<div class="room" style:aspect-ratio="{size.width} / {size.height}" role="img" aria-label={shown.kind === 'waiting' ? label : `${label}, not in this browser`}>
 					<Icon name="fill" size={28} />
-					<span>{shown.kind === 'waiting' ? 'On its way from Pallino Cloud' : 'Not on this computer'}</span>
+					{#if shown.kind === 'none'}<span>Not in this browser</span>{/if}
 				</div>
 			{/if}
 		</div>

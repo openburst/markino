@@ -37,11 +37,6 @@ function draw(b: Block, refs: References): DrawnBlock {
 	if (b.kind === 'Code' || b.kind === 'Math') out.raw = b.text;
 	if (b.imageWidth) out.imageWidth = b.imageWidth;
 	if (b.joined) out.joined = true;
-	// a task: its id, and the title its line keeps for where the task isn't
-	if (b.kind === 'Task') {
-		out.marker = b.task ?? '';
-		out.raw = b.text;
-	}
 	// (what a callout quotes is read as the rest of it, without its ">")
 	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(b.callout ? l.replace(/^(?:> ?)+/, '') : l, refs));
 	if (b.callout) {
@@ -142,7 +137,7 @@ function readCard(note: NoteHeader): CardPreview {
 	const read = parseBlocks(fence ? `${head}\n${fence}` : head);
 	if (fence) read[read.length - 1].marker = '';
 	const blocks = read
-		// no title over the text (since the phone's 0.20): its first heading leads, as it is written
+		// no title over the text: its first heading leads, as it is written
 		.filter((b) => !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
 		.slice(0, CARD_BLOCKS)
 		.map((b) => draw(b, { links: new Map(), footnotes: new Map() }));

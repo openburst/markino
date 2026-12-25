@@ -1,10 +1,7 @@
-import { capTags } from '$lib/data/tasks/Task';
-import type { Note } from '$lib/data/notes/Note';
-import { PROJECT_RE } from '$lib/logic/tasks/TaskLanguage';
+import { capTags, type Note } from '$lib/data/notes/Note';
+import { PROJECT_RE } from '$lib/logic/projects/projectNames';
 import { parseBlocks, proseLines, replaceInProse, type Block, type BlockKind } from './markdownBlocks';
 import { inlinePlainText } from './markdownInline';
-
-/* Port of logic/NoteLanguage.kt and logic/notes/NoteTitle.kt (the parts the computer uses). */
 
 /** A #tag: letters, digits, "_" and "-" after a "#" that doesn't follow a word, a "#", "&" or "/". */
 const TAG = '(?<![\\w#&/])#[\\p{L}\\p{N}_-]+';
@@ -234,24 +231,7 @@ export function hasAutoTitle(note: Pick<Note, 'title' | 'body'>): boolean {
 }
 
 /**
- * The line of the "# heading" the title is taken from, or null: shown as the title, the note's page and card don't
- * show it again under it.
- */
-export function titleHeadingLine(note: Pick<Note, 'title' | 'body'>): number | null {
-	if (!hasAutoTitle(note)) return null;
-	if (note.body.length > 4000) {
-		// only the first heading can be the one a title comes from
-		const r = titleRegion(note.body);
-		if (r.heading == null || r.line == null) return null;
-		const h = parseBlocks(r.heading)[0];
-		return h?.kind === 'H1' && noteTitleFrom('# ' + h.text) === note.title ? r.line : null;
-	}
-	return parseBlocks(note.body).find((b) => b.kind === 'H1' && noteTitleFrom('# ' + b.text) === note.title)?.line ?? null;
-}
-
-/**
- * The tags a note is listed under: its own, and the #tags written in it (Note.filterTags on Android). A note settled
- * here has them all among its own; one from a backup may not yet, and gets them when it is restored.
+ * The tags a note is listed under: its own, and the #tags written in it.
  */
 export function filterTags(note: Pick<Note, 'title' | 'body' | 'tags'>): string[] {
 	const seen = new Set<string>();

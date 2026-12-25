@@ -26,7 +26,7 @@ describe('marks around words', () => {
 		expect(mark('a **‹word›** b', 'bold')).toBe('a ‹word› b');
 		expect(mark('a ‹**word**› b', 'bold')).toBe('a ‹word› b');
 		expect(mark('a ‹word› b', 'italic')).toBe('a *‹word›* b');
-		expect(mark('a ‹word› b', 'underline')).toBe('a _‹word›_ b');
+		expect(mark('a _‹word›_ b', 'italic')).toBe('a ‹word› b');
 		expect(mark('a ‹word› b', 'highlight')).toBe('a ==‹word›== b');
 		expect(mark('a ~~‹word›~~ b', 'strike')).toBe('a ‹word› b');
 		expect(mark('a `‹word›` b', 'code')).toBe('a ‹word› b');

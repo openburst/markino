@@ -2,7 +2,7 @@ import { EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import { watchLook } from './diagrams';
 
 /*
- * What is drawn whole in a note (a diagram, a formula, a table, a callout, a picture, a task) is made once. CodeMirror
+ * What is drawn whole in a note (a diagram, a formula, a table, a callout, a picture) is made once. CodeMirror
  * takes out of the page what is far from sight, and would make it again each time it comes back: a picture read again,
  * a diagram back from its code, a component mounted, under the eyes and at another height for a moment. Here what goes
  * out of the page is put away as it is, and comes back the same.

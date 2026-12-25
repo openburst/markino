@@ -1,11 +1,11 @@
 /*
- * How a note's page shows it (data/notes/NoteModeRepository.kt): locked, it is only read (its preview, where a to-do
+ * How a note's page shows it: locked, it is only read (its preview, where a to-do
  * can still be ticked); else it is written, Live (rendered as it is typed) or as Markdown. Chosen for each note and kept
- * in this browser only: a way of looking at it, not the user's data, so neither in backups nor on Pallino Cloud.
- * Elsewhere the note opens to be written, Live.
+ * in this browser only: a way of looking at it, not the user's data, so not in backups. A note never given one opens to
+ * be written, Live.
  */
 
-export const MODES_KEY = 'pallino.noteModes';
+export const MODES_KEY = 'markino.noteModes';
 /** The notes whose mode is kept: the ones chosen last. */
 const KEPT = 300;
 
@@ -16,7 +16,7 @@ export interface NoteMode {
 	writing: Writing;
 }
 
-/** A note never given a mode (NoteViewModel.kt, modeOf): to be written, Live. */
+/** A note never given a mode: to be written, Live. */
 export const FIRST_MODE: NoteMode = { locked: false, writing: 'live' };
 
 type Stored = Record<string, [locked: 0 | 1, writing: 'l' | 'm', at: number]>;

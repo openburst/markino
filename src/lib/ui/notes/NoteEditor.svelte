@@ -49,7 +49,7 @@
 	let menu = $state.raw<ContextMenuState | null>(null);
 
 	function copySelection() {
-		// CodeMirror copies the source of formulas and converts task references to to-dos.
+		// CodeMirror copies the source of formulas.
 		editor?.focus();
 		document.execCommand('copy');
 	}
@@ -65,7 +65,6 @@
 				style('highlight'),
 				style('bold'),
 				style('italic'),
-				style('underline'),
 				style('strike'),
 				style('code'),
 				{ label: 'Link', icon: 'link', onclick: () => format({ do: 'link' }) },

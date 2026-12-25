@@ -5,11 +5,9 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download, withoutPictures } from '$lib/ui/download';
-	import { noteHref, taskHref } from '$lib/ui/navigation';
+	import { noteHref } from '$lib/ui/navigation';
 	import { templateShortcut } from '$lib/logic/notes/templates';
-	import { first } from '$lib/data/Flow';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import FormatBar from './FormatBar.svelte';
 	import NoteEditor from './NoteEditor.svelte';
 	import NoteTimeline from './NoteTimeline.svelte';
@@ -23,41 +21,34 @@
 	import NoteWritingPanels from './NoteWritingPanels.svelte';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
-	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
-	import type { TaskId } from '$lib/data/ids';
-	import { capTags, type Task } from '$lib/data/tasks/Task';
-	import { parseTask } from '$lib/logic/core/sharedCore';
-	import { plainText } from '$lib/logic/notes/NoteLanguage';
-	import { TASK_REF_OPEN, taskLinesIn, taskRefOf, withRefsAsTodos, withTaskBlockAt, withTaskLines, withoutRef } from '$lib/logic/notes/noteTaskRefs';
-	import { dayOfMoment } from '$lib/logic/time';
-	import { celebrateDone } from '$lib/ui/components/celebrate';
-	import { ALL } from '$lib/ui/navigation';
-	import { NoteTaskLookup, provideNoteTasks, type NoteTaskActions } from './noteTasks.svelte';
-	import ContextMenu, { type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
-	import AttachTaskDialog from './AttachTaskDialog.svelte';
+	import type { ProjectId } from '$lib/data/ids';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	let {
 		id,
 		onback,
 		header,
-		startEditing = false
+		startEditing = false,
+		fresh = false
 	}: {
 		id: NoteId;
 		/** The cursor in its text at once: a note just made. */
 		startEditing?: boolean;
+		/** Made for this page, and empty: left with nothing written, it goes. */
+		fresh?: boolean;
 		onback: () => void;
 		header: Snippet<[actions: Snippet, back: () => void]>;
 	} = $props();
 
-	const { app, toast, openAdd } = shell();
+	const { app, toast, newProject } = shell();
 	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
-	const vm = new NoteViewModel(app, id);
+	const vm = new NoteViewModel(app, id, fresh);
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
 
 	/*
-	 * How the note is shown (NotesScreen.kt since 0.22): it opens drawn and ready to be written in, Live, or locked (only
+	 * How the note is shown: it opens drawn and ready to be written in, Live, or locked (only
 	 * read, where its to-dos can still be ticked), as it was left in this browser. The lock at the top switches. The menu offers
 	 * Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read (codemirror.ts, live.ts): the two
 	 * look alike by being one, and the lock keeps the place.
@@ -71,16 +62,7 @@
 	const writing = $derived<Writing>(mode?.writing ?? 'live');
 	let writingNow = $state(false);
 	let menuOpen = $state(false);
-	let historyOpen = $state(false);
 	let renaming = $state(false);
-	// the earlier texts are on Pallino Cloud: only signed in to a server that keeps them
-	let versionsOn = $state(false);
-	const stopAccount = app.cloud.observeAccount().subscribe((a) => {
-		if (a.kind !== 'signedIn') versionsOn = false;
-		else void app.cloud.capabilities().then((c) => (versionsOn = c?.versions === true));
-	});
-	onDestroy(stopAccount);
-
 	/** What is written settled (its #tags, its &project), the page staying as it is: on leaving the text, before a menu. */
 	function settle() {
 		void vm.finishEditing();
@@ -105,10 +87,12 @@
 
 	async function back() {
 		if (keeping) keepNow();
-		if (await vm.flush()) onback();
+		if (!(await vm.flush())) return;
+		await vm.discardIfEmpty();
+		onback();
 	}
 
-	// as on the phone, deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
+	// deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
 	let confirmDelete = $state(false);
 
 	async function remove() {
@@ -125,7 +109,7 @@
 		if (entry != null) toast(`Deleted “${title}”`, async () => void (await app.trash.restore(entry)));
 	}
 
-	/** A note made from this template, opened to write in it (App.kt, useTemplate). */
+	/** A note made from this template, opened to write in it. */
 	async function useTemplate() {
 		if (!(await vm.finishEditing())) return;
 		const made = await app.notes.useTemplate(id);
@@ -142,50 +126,14 @@
 		if (template) toast('Template saved', () => void goto(noteHref(template.id)), 'Open');
 	}
 
-	async function exportAs(format: 'pallino' | 'md') {
+	async function saveMarkdown() {
 		menuOpen = false;
 		// what was typed a moment ago is in the file too
 		if (!(await vm.flush())) return;
-		const f = await vm.exportFile(format);
+		const f = await vm.exportFile();
 		if (!f) return;
-		download(f.name, f.data, typeof f.data !== 'string' ? 'application/zip' : format === 'md' ? 'text/markdown' : 'text/plain');
+		download(f.name, f.data, typeof f.data !== 'string' ? 'application/zip' : 'text/markdown');
 		if (f.missing > 0) toast(`Saved ${withoutPictures(f.missing)}`);
-	}
-
-	// ---- Tidy Markdown: AI lays out the note's text, its words the same; there with AI in the cloud (Profile → AI) ----
-	let aiCloud = $state(false);
-	onDestroy(app.settings.observeSettings().subscribe((x) => (aiCloud = x.aiMode === 'Cloud')));
-	let tidying = $state.raw<AbortController | null>(null);
-	onDestroy(() => tidying?.abort());
-
-	async function tidyMarkdown() {
-		menuOpen = false;
-		if (tidying) return;
-		const stop = (tidying = new AbortController());
-		const text = textHere().text;
-		toast('Tidying the Markdown…', () => stop.abort(), 'Cancel');
-		try {
-			const { tidyNote } = await import('$lib/data/ai/TidyNote');
-			const result = await tidyNote(app.aiKey, app.settings, text, stop.signal);
-			if (stop.signal.aborted) return;
-			if (result.kind === 'problem') toast(result.message, result.profile ? () => void goto('/profile#tidy') : undefined, 'Profile');
-			else if (result.text === text) toast('Already tidy');
-			// what was written meanwhile isn't the AI's to put back
-			else if (!editing || textHere().text !== text) toast('The note changed meanwhile: tidy it again');
-			else {
-				writeText(result.text);
-				toast('Markdown tidied', () => {
-					if (textHere().text === result.text) writeText(text);
-				});
-			}
-		} catch (e) {
-			if (!stop.signal.aborted) {
-				console.error(e);
-				toast("Couldn't tidy the note. It stays as it was.");
-			}
-		} finally {
-			if (tidying === stop) tidying = null;
-		}
 	}
 
 	/** The note as a page of its own, to the browser's print: "Save as PDF" in Chrome. */
@@ -194,8 +142,7 @@
 		const n = s.note;
 		if (!n) return;
 		try {
-			// a task's block printed as the to-do it stands for, ticked when the task is done
-			await printNote({ title: s.note?.title ?? n.title, body: withRefsAsTodos(s.body, (t) => lookup.byId.get(t)?.done), type: n.type, pictures: w.live.pictures });
+			await printNote({ title: s.note?.title ?? n.title, body: s.body, type: n.type, pictures: w.live.pictures });
 		} catch {
 			toast("Couldn't prepare the note for printing");
 		}
@@ -247,51 +194,9 @@
 		focusBeside(x: number, y: number): void;
 	}>();
 	let formatBar = $state<{ pickPictures(): void }>();
-	// ---- tasks in the note (0.25): a task's block is the task itself, ticked and opened from the note ----
-	const lookup = new NoteTaskLookup(app);
-	onDestroy(() => lookup.destroy());
-	/** The menu of a task's block: open it, take it off the note, delete it. */
-	let taskMenu = $state.raw<ContextMenuState | null>(null);
-	const noteTasks: NoteTaskActions = {
-		task: (t) => lookup.byId.get(t),
-		today: () => dayOfMoment(app.clock.now()),
-		toggle: (t) => {
-			const was = lookup.byId.get(t);
-			if (!was) return;
-			if (!was.done) celebrateDone(was.prio);
-			void app.tasks.toggle(t);
-		},
-		open: (t) => void goto(taskHref(ALL, t)),
-		menu: (t, kept, x, y) => {
-			const task = lookup.byId.get(t);
-			taskMenu = {
-				x,
-				y,
-				label: `Task: ${task?.title ?? kept}`,
-				items: [
-					...(task ? [{ label: 'Open', icon: 'expand', onclick: () => noteTasks.open(t) }] : []),
-					{ label: 'Take off the note', icon: 'close', onclick: () => writeText(withoutRef(textHere().text, t)) },
-					...(task ? [{ kind: 'rule' as const }, { label: 'Delete task', icon: 'trash', danger: true, onclick: () => void deleteTask(task) }] : [])
-				]
-			};
-		}
-	};
-
-	/** Deletes [t] (to the trash, with its subtasks) and its blocks in the note; Undo brings back both. */
-	async function deleteTask(t: Task) {
-		const text = textHere().text;
-		writeText(withoutRef(text, t.id));
-		const entry = await app.tasks.deleteTree(t.id);
-		toast(`Deleted “${t.title}”`, async () => {
-			if (entry) await app.trash.restore(entry);
-			writeText(text);
-		});
-	}
-	provideNoteTasks(noteTasks);
-
 	/**
 	 * A click in the room beside the text puts the cursor on that line: out of the text, the words typed next would be
-	 * the app's shortcuts ("s" goes to Spaces). A drag that ended there is a selection, and stays.
+	 * the app's shortcuts ("n" makes a note). A drag that ended there is a selection, and stays.
 	 */
 	let pressed = { x: 0, y: 0 };
 	function besideText(e: MouseEvent) {
@@ -304,83 +209,24 @@
 		editor?.focusBeside(e.clientX, e.clientY);
 	}
 
-	/** The text as it is, and where the cursor is: the editor's when it is open, else the note's end. */
-	function textHere(): { text: string; from: number; to: number } {
-		const c = editor?.current();
-		if (c) return c;
-		const text = s.body;
-		return { text, from: text.length, to: text.length };
-	}
-	/** [next] is the text: in the editor when it is open (one step for Ctrl Z), else saved as it is. */
-	function writeText(next: string, cursor?: number) {
-		if (editor) editor.edit(next, cursor);
-		else vm.setBody(next);
-	}
-	const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length - 1;
-
-	/** Task [t] in the note where [at] was: its block, the task attached to the note when it was to none, with its tags. */
-	function putTask(t: Task, at: number, fresh: boolean) {
-		const n = s.note;
-		if (!n || n.type === 'template') return;
-		if (t.space !== n.space || (t.projectId ?? null) !== (n.projectId ?? null)) return;
-		const [next, end] = withTaskBlockAt(textHere().text, at, t.id, t.title);
-		writeText(next, end);
-		if (fresh) void app.tasks.update({ ...t, noteId: n.id, tags: capTags([...t.tags, ...n.tags]) });
-		else if (t.noteId == null) void app.tasks.attachToNote(t.id, n.id);
+	/** Puts the note in the project chosen in its menu or under its text; NEW asks for a new one first. */
+	const NEW = '+';
+	function file(e: Event & { currentTarget: HTMLSelectElement }) {
+		menuOpen = false;
+		const to = e.currentTarget.value;
+		if (to === NEW) {
+			e.currentTarget.value = s.note?.projectId ?? '';
+			newProject((made) => void vm.setProject(made));
+		} else void vm.setProject((to || null) as ProjectId | null);
 	}
 
-	/** Tasks → Attach task: where the cursor was when it was asked. */
-	let attachAt = $state<number | null>(null);
-
-	function onTasks(what: 'new' | 'attach' | 'make') {
-		const n = s.note;
-		if (!n || n.type === 'template') return toast('A template has no tasks: they are made from its notes');
-		const here = textHere();
-		if (what === 'new') {
-			const at = here.from;
-			openAdd('task', null, { space: n.space, project: n.projectId, onadded: (t) => putTask(t, at, true) });
-		} else if (what === 'attach') attachAt = here.from;
-		else void makeTasks(here);
-	}
-
-	/** Tasks → Make task: the selected lines (the cursor's) each a task, in the note's space, project and tags. */
-	async function makeTasks(here: { text: string; from: number; to: number }) {
-		const n = s.note;
-		if (!n) return;
-		const from = lineOf(here.text, here.from);
-		const to = lineOf(here.text, here.to);
-		const lines = taskLinesIn(here.text, from, to);
-		if (lines.length === 0) return toast('Write something to do on the line first');
-		const settings = await first(app.settings.observeSettings());
-		const made = new Map<number, { id: TaskId; title: string }>();
-		for (const l of lines) {
-			const parsed = parseTask(plainText(l.words), app.clock.now(), settings.dayParts).toTask(n.space);
-			const t = await app.tasks.add({ ...parsed, noteId: n.id, projectId: n.projectId, done: l.done, source: l.words, tags: capTags([...parsed.tags, ...n.tags]) });
-			made.set(l.line, { id: t.id, title: t.title });
-		}
-		toast(made.size === 1 ? `Task made: “${[...made.values()][0].title}”` : `${made.size} tasks made`);
-		// written meanwhile: the lines made tasks go in all the same, where they were
-		const mine = withTaskLines(here.text, lines, made).split('\n');
-		const base = textHere().text;
-		const theirs = base.split('\n');
-		if (base === here.text) theirs.splice(0, theirs.length, ...mine);
-		else for (let i = from; i <= to; i++) if (i < theirs.length && i < mine.length && taskRefOf(mine[i]) != null) theirs[i] = mine[i];
-		const next = theirs.join('\n');
-		const end = theirs.slice(0, to + 1).reduce((sum, l) => sum + l.length + 1, 0) - 1;
-		writeText(next, Math.min(Math.max(end, 0), next.length));
-	}
-
-	// ---- the editor's mechanics, the same as Add's (NoteWriting): "@", pictures, a list's panel ----
-	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
+	// ---- the editor's mechanics (NoteWriting): "@", pictures, a list's panel ----
 	const w = new NoteWriting({
 		app,
 		editor: () => editor,
 		text: () => s.body,
-		space: () => s.note?.space ?? null,
-		spaceName: (id) => s.spaces.find((sp) => sp.id === id)?.name,
 		canInsert: () => editing,
 		writingNow: () => writingNow,
-		tasks: noteTasks,
 		toast
 	});
 	onDestroy(w.watchTemplates());
@@ -413,7 +259,7 @@
 		keep({ line: p.line, column: p.column, top: p.top, mark: mark(p.words) });
 	}
 	/**
-	 * Where the editor starts: where the cursor was left (Android 0.19), the text scrolled as it was; unlocked from the
+	 * Where the editor starts: where the cursor was left, the text scrolled as it was; unlocked from the
 	 * preview, where the cursor was if that is in sight, or at the part being read.
 	 */
 	let editorStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
@@ -512,6 +358,14 @@
 	<span class="edited">{s.edited}</span>
 {/snippet}
 
+{#snippet projects()}
+	<select aria-label="Project" value={s.note?.projectId ?? ''} onchange={file}>
+		<option value="">Loose</option>
+		{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+		<option value={NEW}>New project…</option>
+	</select>
+{/snippet}
+
 {#snippet commands()}
 	{#if s.note && mode}
 		<!-- locked, the note is only read: nothing written by a click that meant to select -->
@@ -554,7 +408,7 @@
 							>
 						{/each}
 					</div>
-					<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
+					<!-- its name: the file it is saved as, what Search calls it; never over its text -->
 					<button
 						role="menuitem"
 						onclick={() => {
@@ -562,57 +416,12 @@
 							renaming = true;
 						}}><Icon name="edit" size={18} />Rename</button
 					>
-					{#if aiCloud && editing}
-						<button role="menuitem" disabled={tidying != null} title="AI in the cloud puts the Markdown in order: the words stay the same" onclick={tidyMarkdown}
-							><Icon name="sparkle" size={18} />{tidying ? 'Tidying…' : 'Tidy Markdown'}</button
-						>
-					{/if}
-					{#if s.linkedTasks > 0}
-						<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
-					{/if}
 					{#if s.note.type !== 'template'}
 						<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
 					{/if}
-					<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
-					<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
+					<button role="menuitem" onclick={saveMarkdown}><Icon name="download" size={18} />Save as Markdown</button>
 					<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
-					{#if versionsOn}
-						<button
-							role="menuitem"
-							onclick={() => {
-								menuOpen = false;
-								historyOpen = true;
-							}}><Icon name="history" size={18} />History…</button
-						>
-					{/if}
-					{#if s.projects.length > 0}
-						<label class="move"
-							><span>Project</span><select
-								aria-label="Project"
-								value={s.note.projectId ?? ''}
-								onchange={(e) => {
-									vm.setProject((e.currentTarget.value || null) as never);
-									menuOpen = false;
-								}}
-							>
-								<option value="">No project</option>
-								{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-							</select></label
-						>
-					{/if}
-					{#if s.spaces.length > 1}
-						<label class="move"
-							><span>Move to</span><select
-								value={s.note.space}
-								onchange={(e) => {
-									vm.moveTo(e.currentTarget.value as never);
-									menuOpen = false;
-								}}
-							>
-								{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
-							</select></label
-						>
-					{/if}
+					<label class="move"><span>Project</span>{@render projects()}</label>
 					<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
 				</div>
 			{/if}
@@ -631,7 +440,6 @@
 	<article
 		class="pane"
 		class:edge={!phone.current}
-		style={spaceStyle(s.space)}
 		aria-label={s.title || s.note.title}
 	>
 
@@ -683,7 +491,13 @@
 							<span class="note-title">{s.title}</span>
 						{/if}
 					{/if}
-					{@render edited()}
+					<div class="about">
+						{#if editing && s.note.type !== 'template'}
+							<!-- where it is kept, a click from the text: a note just made is put in its place at once -->
+							<label class="filed" title="Project"><Icon name={s.project ? projectIconName(s.project.icon) : 'inbox'} size={15} />{@render projects()}</label>
+						{/if}
+						{@render edited()}
+					</div>
 				</div>
 				<div
 					class="text"
@@ -712,10 +526,7 @@
 						onpictures={w.addPictures}
 						live={writing === 'live' || !editing ? w.live : null}
 						editable={editing}
-						slash={() => w.slash(() => formatBar?.pickPictures(), s.note?.type === 'template' ? [] : [
-							{ label: 'New task', icon: 'plus', names: 'nuova task attività', act: () => onTasks('new') },
-							{ label: 'Attach task', icon: 'link', names: 'allega collega task attività', act: () => onTasks('attach') }
-						])}
+						slash={() => w.slash(() => formatBar?.pickPictures())}
 						{autofocus}
 					/>
 				</div>
@@ -730,7 +541,7 @@
 			<div class="foot editing" style:--shift={around ? `${(around.left - around.right) / 2}px` : null}>
 				{#if w.shortcuts}<div class="shortcuts"><NoteShortcuts writing={w} /></div>{/if}
 				<div class="format">
-					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
+					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} />
 				</div>
 			</div>
 		{/if}
@@ -738,28 +549,6 @@
 {/if}
 
 <NoteWritingPanels writing={w} />
-
-<ContextMenu menu={taskMenu} onclose={() => (taskMenu = null)} />
-
-{#if attachAt != null && s.note}
-	{@const at = attachAt}
-	{@const note = s.note}
-	<AttachTaskDialog
-		tasks={[...lookup.byId.values()].filter(
-			(t) => t.space === note.space && (t.projectId ?? null) === (note.projectId ?? null) && !textHere().text.includes(`${TASK_REF_OPEN}${t.id}|`)
-		)}
-		today={dayOfMoment(app.clock.now())}
-		onclose={() => {
-			attachAt = null;
-			editor?.focus();
-		}}
-		onpick={(t) => {
-			const where = at;
-			attachAt = null;
-			putTask(t, where, false);
-		}}
-	/>
-{/if}
 
 {#if renaming && s.note}
 	<RenameDialog
@@ -779,13 +568,11 @@
 	<ConfirmDialog
 		open
 		title={`Delete “${s.note.title.trim() || 'Untitled'}”?`}
-		message="It goes to the trash for 30 days, with the links its tasks had to it."
+		message="It goes to the trash for 30 days."
 		choices={[{ label: 'Delete', danger: true, action: () => void remove() }]}
 		onclose={() => (confirmDelete = false)}
 	/>
 {/if}
-
-<NoteHistoryDialog noteId={id} open={historyOpen} onclose={() => (historyOpen = false)} />
 
 <style>
 	.shortcuts {
@@ -823,7 +610,7 @@
 		padding: 0 18px;
 		border-radius: 22px;
 		border: 0;
-		background: #fff;
+		background: var(--elevated);
 		color: var(--main);
 		font: inherit;
 		font-weight: 700;
@@ -837,7 +624,7 @@
 		min-width: 0;
 		min-height: 0;
 		border-radius: 28px;
-		/* the page's grey with the page's text; the space's colour is on its dot, a chosen button and Edit */
+		/* the page's grey with the page's text */
 		background: var(--surface);
 		color: var(--text);
 		/* the text goes to the bottom edge, under what floats there */
@@ -852,7 +639,7 @@
 		max-width: var(--pane-max, 900px);
 		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
 		--ground: var(--surface);
-		/* the colours of a diagram on it (NoteDiagrams.kt, diagramLook) */
+		/* the colours of a diagram on it */
 		--diagram-fill: var(--neutral-container);
 		--diagram-accent: var(--main);
 		--md-size: 17px;
@@ -1020,6 +807,45 @@
 	input.note-title::placeholder {
 		color: var(--faint);
 	}
+	/* the project it is in, then when it was edited: as quiet as the title over them */
+	.about {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 2px 12px;
+	}
+	.filed {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		margin-left: -6px;
+		padding: 0 2px 0 6px;
+		border-radius: 7px;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.filed:hover,
+	.filed:focus-within {
+		background: var(--chip);
+		color: var(--text);
+	}
+	.filed select {
+		max-width: 24ch;
+		height: 28px;
+		padding: 0 4px;
+		border: 0;
+		border-radius: 7px;
+		background: transparent;
+		color: inherit;
+		font: 550 13px/1.3 var(--font);
+		text-overflow: ellipsis;
+		cursor: pointer;
+		field-sizing: content;
+	}
+	.filed option {
+		background: var(--elevated);
+		color: var(--text);
+	}
 	.meta .edited {
 		margin-top: 0;
 	}
@@ -1079,7 +905,7 @@
 		padding: 0 24px;
 		border-radius: 999px;
 		border: 0;
-		background: #fff;
+		background: var(--elevated);
 		color: var(--main);
 		font-size: 17px;
 		font-weight: 500;

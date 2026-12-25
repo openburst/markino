@@ -364,7 +364,7 @@
 	}
 	.options button.on {
 		background: var(--main);
-		color: #fff;
+		color: var(--on-main);
 		box-shadow: none;
 	}
 	.options button:focus-visible {
@@ -416,7 +416,7 @@
 	}
 	.sub .on .badge:not(.nobody) {
 		background: var(--main);
-		color: #fff;
+		color: var(--on-main);
 	}
 	.tick {
 		display: flex;

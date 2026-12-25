@@ -1,4 +1,4 @@
-/** How far a finger goes down before it counts (ui/common/PullDown.kt). */
+/** How far a finger goes down before it counts. */
 export const PULL_DISTANCE = 72;
 
 /**

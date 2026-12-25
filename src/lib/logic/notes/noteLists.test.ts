@@ -127,7 +127,7 @@ describe('the lists of a note', () => {
 	});
 
 	it('keep their ticked at the bottom with the line above them', () => {
-		const t = 'Shop\n<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread\n\n- [ ] other';
+		const t = 'Shop\n<!-- markino: done-last -->\n- [ ] milk\n- [ ] bread\n\n- [ ] other';
 		const [shop, other] = noteLists(t);
 		expect(isDoneLast(shop)).toBe(true);
 		expect(shop.markStart).toBe(t.indexOf('<!--'));
@@ -135,15 +135,15 @@ describe('the lists of a note', () => {
 		// written any way, it is the same
 		expect(isDoneLast(single('<!--Pallino: Done-Last-->\n- [ ] a'))).toBe(true);
 		// not right above it, it isn't
-		expect(isDoneLast(single('<!-- pallino: done-last -->\n\n- [ ] a'))).toBe(false);
+		expect(isDoneLast(single('<!-- markino: done-last -->\n\n- [ ] a'))).toBe(false);
 	});
 
 	it('send a to-do ticked to the bottom when they keep them there', () => {
-		const t = '<!-- pallino: done-last -->\n- [ ] milk\n  - [ ] whole\n  - [ ] skimmed\n- [ ] bread\n- [x] eggs\nAfter';
+		const t = '<!-- markino: done-last -->\n- [ ] milk\n  - [ ] whole\n  - [ ] skimmed\n- [ ] bread\n- [x] eggs\nAfter';
 		// milk goes down with what is under it, before eggs that was ticked already
-		expect(tickedTodo(t, 1)).toBe('<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk\n  - [ ] whole\n  - [ ] skimmed\n- [x] eggs\nAfter');
+		expect(tickedTodo(t, 1)).toBe('<!-- markino: done-last -->\n- [ ] bread\n- [x] milk\n  - [ ] whole\n  - [ ] skimmed\n- [x] eggs\nAfter');
 		// a sub-item goes down under its item
-		expect(tickedTodo(t, 2)).toBe('<!-- pallino: done-last -->\n- [ ] milk\n  - [ ] skimmed\n  - [x] whole\n- [ ] bread\n- [x] eggs\nAfter');
+		expect(tickedTodo(t, 2)).toBe('<!-- markino: done-last -->\n- [ ] milk\n  - [ ] skimmed\n  - [x] whole\n- [ ] bread\n- [x] eggs\nAfter');
 		// unticked, it stays where it is
 		expect(tickedTodo(t, 5)).toBe(t.replace('[x] eggs', '[ ] eggs'));
 		// a list without the line is left in its order
@@ -158,12 +158,12 @@ describe('the lists of a note', () => {
 		const t = 'Shop\n- [x] milk\n- [ ] bread';
 		const list = single(t);
 		const on = withList(t, list, doneLast(list.items), true);
-		expect(on).toBe('Shop\n<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk');
+		expect(on).toBe('Shop\n<!-- markino: done-last -->\n- [ ] bread\n- [x] milk');
 		const again = single(on);
 		expect(withList(on, again, again.items, false)).toBe('Shop\n- [ ] bread\n- [x] milk');
 	});
 
 	it('don\'t take the line as a title', () => {
-		expect(noteTitleFrom('<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread')).not.toContain('<!--');
+		expect(noteTitleFrom('<!-- markino: done-last -->\n- [ ] milk\n- [ ] bread')).not.toContain('<!--');
 	});
 });

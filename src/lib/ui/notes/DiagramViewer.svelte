@@ -5,7 +5,7 @@
 
 	/**
 	 * A diagram on the whole screen, on its page's colour (it is transparent): the wheel or two fingers make it larger
-	 * around where they are, a drag moves it, a click or Esc closes it (PictureViewer in NotePictures.kt).
+	 * around where they are, a drag moves it, a click or Esc closes it.
 	 */
 	let {
 		picture,

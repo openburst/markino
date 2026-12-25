@@ -1,38 +1,34 @@
 import type { Space } from '$lib/data/spaces/Space';
-import { POMODORO_ENABLED, sectionHref, type Scope, type Section } from '$lib/ui/navigation';
+import { ALL, notesHref } from '$lib/ui/navigation';
 import { projectIconName } from '$lib/ui/projects/projectIcons';
-import type { SidebarSpace } from './ShellViewModel.svelte';
+import type { ProjectFolder } from './ShellViewModel.svelte';
 
 /*
- * What a phone's Go to folder lists (ui/workspace/FolderPaths.kt): Pallino's own places, each an icon in its colour, and
- * the user's folders, their spaces and projects, by their path.
+ * What Go to folder lists: the app's own places, each with its icon, and the user's folders (the space, Loose, the
+ * projects) by their path.
  */
 
 export interface Place {
-	/** Its path ("~/tasks/"), and what it is found by. */
+	/** Its path ("~/settings/"), and what it is found by. */
 	path: string;
-	/** Its name in the path; none for Home, which is "~". */
+	/** Its name in the path. */
 	name: string;
 	href: string;
 	icon: string;
-	colour: string;
 }
 
-const place = (name: string, href: string, icon: string, colour: string): Place => ({ path: name ? `~/${name}/` : '~/', name, href, icon, colour });
+const place = (name: string, href: string, icon: string): Place => ({ path: `~/${name}/`, name, href, icon });
 
-/** Pallino's places, in the order they are shown. */
+/** The app's places, in the order they are shown. */
 export const PLACES: Place[] = [
-	place('', '/home', 'home', '#8a6a4f'),
-	place('tasks', '/tasks', 'tasks', '#477bb9'),
-	place('notes', '/notes', 'noteDoc', '#c77c29'),
-	place('spaces', '/spaces', 'layers', '#438776'),
-	place('search', '/search', 'search', '#4f63b5'),
-	...(POMODORO_ENABLED ? [place('pomodoro', '/pomodoro', 'tomato', '#c9503c')] : []),
-	place('profile', '/profile', 'person', '#6c7683'),
-	place('trash', '/trash', 'trash', '#8b6f63')
+	place('templates', notesHref(ALL, { templates: '1' }), 'template'),
+	place('archive', notesHref(ALL, { archived: '1' }), 'archive'),
+	place('search', '/search', 'search'),
+	place('settings', '/settings', 'settings'),
+	place('trash', '/trash', 'trash')
 ];
 
-/** The colour of the place called [name] ("tasks"); null for no place of Pallino's. */
+/** The place called [name] ("settings"); null for none of the app's. */
 export function placeOf(name: string): Place | null {
 	return PLACES.find((p) => p.name === name.toLowerCase()) ?? null;
 }
@@ -44,36 +40,25 @@ export interface OwnFolder {
 	name: string;
 	href: string;
 	space: Space;
-	/** The icon of a project or of Loose; null for a space, which has its shape. */
+	/** The icon of a project or of Loose; null for the space. */
 	icon: string | null;
 }
 
-/** The spaces of [section], each followed by its Loose and its projects; of Tasks, then of Notes, without one. */
-export function ownFolders(spaces: SidebarSpace[], section?: Section): OwnFolder[] {
-	return (section ? [section] : (['tasks', 'notes'] as const)).flatMap((sec) =>
-		spaces.flatMap(({ space, projects }) => {
-			const parent = `~/${sec}/`;
-			const root = `${parent}${space.name}/`;
-			const inside = (name: string, icon: string, scope: Partial<Scope>): OwnFolder => ({
-				path: `${root}${name}/`,
-				parent: root,
-				name,
-				href: sectionHref(sec, { space: space.id, project: null, ...scope }),
-				space,
-				icon
-			});
-			return [
-				{ path: root, parent, name: space.name, href: sectionHref(sec, { space: space.id, project: null }), space, icon: null },
-				inside('Loose', 'inbox', { inbox: true }),
-				...projects.map((p) => inside(p.name, projectIconName(p.icon), { project: p.id }))
-			];
-		})
-	);
+/** The space, then what is in it: Loose, and its projects. */
+export function ownFolders(space: Space | null, projects: ProjectFolder[]): OwnFolder[] {
+	if (!space) return [];
+	const root = `~/${space.name}/`;
+	const inside = (name: string, icon: string, href: string): OwnFolder => ({ path: `${root}${name}/`, parent: root, name, href, space, icon });
+	return [
+		{ path: root, parent: '~/', name: space.name, href: notesHref(), space, icon: null },
+		inside('Loose', 'inbox', notesHref({ project: null, loose: true })),
+		...projects.map((p) => inside(p.name, projectIconName(p.icon), notesHref({ project: p.id })))
+	];
 }
 
 /**
- * The [items] whose path has every word of [query] ("uni thesis", "~/tasks/uni"), best first: those whose name starts
- * with its last word, then the ones higher up. All of them, as they are, for no words.
+ * The [items] whose path has every word of [query] ("uni thesis", "~/university/the"), best first: those whose name
+ * starts with its last word, then the ones higher up. All of them, as they are, for no words.
  */
 export function matching<T extends { path: string; name: string }>(items: T[], query: string): T[] {
 	const words = query.toLowerCase().split(/[~/\s]+/).filter(Boolean);
@@ -93,14 +78,9 @@ export interface FolderMatches {
 	best: Place | OwnFolder | null;
 }
 
-/**
- * What Go to folder shows for [query], opened from [section]: that section's folders, and the other's too for words that
- * are in none of them.
- */
-export function goTo(spaces: SidebarSpace[], section: Section | undefined, query: string): FolderMatches {
-	const find = (own: OwnFolder[]) => matching<Place | OwnFolder>([...PLACES, ...own], query);
-	let all = find(ownFolders(spaces, section));
-	if (all.length === 0) all = find(ownFolders(spaces));
+/** What Go to folder shows for [query]: the user's folders come before the app's places, when both are as good. */
+export function goTo(space: Space | null, projects: ProjectFolder[], query: string): FolderMatches {
+	const all = matching<Place | OwnFolder>([...ownFolders(space, projects), ...PLACES], query);
 	return {
 		places: all.filter((x): x is Place => !('space' in x)),
 		own: all.filter((x): x is OwnFolder => 'space' in x),

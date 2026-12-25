@@ -1,11 +1,11 @@
 {
-	"name": "Pallino",
-	"short_name": "Pallino",
-	"description": "Tasks and notes, on your computer, offline.",
+	"name": "Markino",
+	"short_name": "Markino",
+	"description": "A Markdown editor: your notes in folders, on your computer, offline.",
 	"start_url": "/",
 	"display": "standalone",
-	"background_color": "#2A2A33",
-	"theme_color": "#2A2A33",
+	"background_color": "#3B2F25",
+	"theme_color": "#3B2F25",
 	"lang": "en",
 	"scope": "/",
 	"icons": [
@@ -20,7 +20,7 @@
 			"type": "image/png"
 		},
 		{
-			"src": "/icons/icon-512.png",
+			"src": "/icons/icon-maskable-512.png",
 			"sizes": "512x512",
 			"type": "image/png",
 			"purpose": "maskable"
@@ -28,16 +28,8 @@
 	],
 	"shortcuts": [
 		{
-			"name": "Tasks",
-			"url": "/tasks"
-		},
-		{
 			"name": "Notes",
 			"url": "/notes"
-		},
-		{
-			"name": "Add",
-			"url": "/tasks?add=1"
 		}
 	]
 }

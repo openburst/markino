@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Serves build/ as pallino-cloud will (docs/WEB.md §4): hashed assets cached for a year, index.html, the service
+ * Serves build/: hashed assets cached for a year, index.html, the service
  * worker and the manifest never cached, and index.html for every other path (a single-page app). Files are read at
  * each request, so a new build is served without a restart. For the tests and for trying the build:
  *
@@ -52,4 +52,4 @@ createServer(async (req, res) => {
 	} catch {
 		res.writeHead(404).end('Not found: run npm run build first');
 	}
-}).listen(port, () => console.log(`Pallino on http://localhost:${port}`));
+}).listen(port, () => console.log(`Markino on http://localhost:${port}`));

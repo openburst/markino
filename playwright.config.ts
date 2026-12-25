@@ -2,14 +2,12 @@ import { defineConfig, devices } from '@playwright/test';
 
 /*
  * End-to-end tests and the performance thresholds of docs/WEB.md §2, on Linux, with Chromium (CPU slowed 4× in the
- * @perf tests) and Firefox. They run against the production build, served as pallino-cloud will serve it:
+ * @perf tests) and Firefox. They run against the production build, served as files:
  *
  *   npm run build && npm run test:e2e
  */
 export default defineConfig({
 	testDir: 'tests',
-	// the tests against Pallino Cloud have their own configuration (playwright.cloud.config.ts)
-	testIgnore: 'cloud.spec.ts',
 	timeout: 90_000,
 	expect: { timeout: 10_000 },
 	fullyParallel: false,

@@ -1,16 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, start, unlockNote } from './helpers';
+import { lockNote, markdownMode, newNote, openNewNote, start, unlockNote } from './helpers';
 
-async function openNote(page: Page, body: string) {
-	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByRole('textbox', { name: 'Note text' }).fill('Field notes\n\n' + body);
-	await add.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
-	await unlockNote(page);
-}
+const openNote = openNewNote;
 
 async function dragText(page: Page, from: string, to: string, after = true, cancel = false) {
 	const lines = page.locator('.cm-line');
@@ -364,13 +355,11 @@ test('pasting an item renumbers the list in one undo step', async ({ page }) => 
 	await expect(lines).toHaveText(['Field notes', '', '4. First', '5. Last']);
 });
 
-test('in Add a new callout keeps text, including a multiline paste replacing a selection', async ({ page }) => {
+test('a new callout keeps text, including a multiline paste replacing a selection', async ({ page }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	const text = add.getByRole('textbox', { name: 'Note text' });
-	await text.fill('Field notes');
+	await newNote(page, 'Field notes');
+	const add = page.locator('.area');
+	const text = page.locator('.cm-content');
 	await page.keyboard.press('Control+End');
 	await page.keyboard.press('Enter');
 	await add.getByRole('button', { name: 'More formatting' }).click();
@@ -422,13 +411,11 @@ test('right click highlights a backward selection in a callout and keeps its pre
 	await expect(page.locator('.cm-line').nth(3)).toHaveText('> ==Grape==');
 });
 
-test('the text menu targets the clicked word in Add, supports undo and leaves the form open', async ({ page }) => {
+test('the text menu targets the clicked word, and supports undo', async ({ page }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	const text = add.getByRole('textbox', { name: 'Note text' });
-	await text.fill('Green apples');
+	await newNote(page, 'Green apples');
+	const add = page.locator('.area');
+	const text = page.locator('.cm-content');
 	await page.keyboard.press('Control+End');
 	const line = add.locator('.cm-line');
 	await line.click({ button: 'right', position: { x: 15, y: 14 } });

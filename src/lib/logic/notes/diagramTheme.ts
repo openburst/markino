@@ -1,7 +1,4 @@
-/*
- * The colours a diagram is drawn in, as Mermaid wants them: the same as the phone's (assets/diagrams/render.html of the
- * Android app; docs/DIAGRAMS.md there, «Stile uguale»). A change here is a change there.
- */
+/* The colours a diagram is drawn in, as Mermaid wants them. */
 
 /**
  * The colours of the page a diagram is on, as "#rrggbb": [ink] for text and lines, [fill] for its shapes, [paper] for

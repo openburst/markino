@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, start, unlockNote } from './helpers';
+import { lockNote, newNote, start, unlockNote } from './helpers';
 
 /* A long note: it opens where it was left, its timeline moves through it, and what is typed stays as it was typed. */
 
@@ -8,12 +8,7 @@ const LINES = 30;
 const LONG = Array.from({ length: PARTS }, (_, p) => `## Part ${p + 1}\n${Array.from({ length: LINES }, (_, l) => `Part ${p + 1}, line ${l + 1}: some words to read.`).join('\n\n')}`).join('\n\n');
 
 async function longNote(page: Page, title = 'The long one', body = LONG) {
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	// a note is its text: its first heading leads, and names it
-	await add.getByRole('textbox', { name: 'Note text' }).fill(`# ${title}\n\n${body}`);
-	await add.getByRole('button', { name: 'Save' }).click();
+	await newNote(page, `# ${title}\n\n${body}`);
 	await expect(page.getByRole('article', { name: title })).toBeVisible();
 	await expect(page.locator('.cm-content')).toBeVisible();
 }
@@ -25,7 +20,7 @@ const editorLine = (page: Page) => page.evaluate(() => {
 });
 
 test.describe('A long note', () => {
-	test('opens where it was left, to read and to write (the phone’s 0.19)', async ({ page }) => {
+	test('opens where it was left, to read and to write', async ({ page }) => {
 		await start(page);
 		await longNote(page);
 		await page.locator('.cm-content').click();

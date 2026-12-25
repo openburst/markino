@@ -1,14 +1,13 @@
-import { NO_NOTE_FILTERS, NO_TAG, NOTE_CONTENT_LABELS, type NoteContent, type NoteFilters, type NotePin } from '$lib/logic/notes/NoteFilters';
+import { NO_NOTE_FILTERS, NO_TAG, NOTE_CONTENT_LABELS, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 
 /*
- * The filters kept for Notes (data/settings/SavedNoteFilters.kt), in the settings under the phone's key, so a backup moves
- * them between the two. A "kind" the phone writes isn't read: on the web every note is a note.
+ * The filters kept for Notes, in the settings, so a backup has them too.
  */
 
 /** The key they are saved under. */
 export const SAVED_NOTE_FILTERS = 'savedNoteFilters';
 
-/** A set of Notes' filters kept under a [name]. The space and the project aren't in it: those shown stay. */
+/** A set of Notes' filters kept under a [name]. The project isn't in it: the one shown stays. */
 export interface SavedNoteFilter {
 	id: string;
 	name: string;
@@ -42,11 +41,10 @@ export function withoutFilter(all: SavedNoteFilters, id: string): SavedNoteFilte
 /** As saved: a tag that is any is left out, "no tags" is an empty one. */
 export function encodeSavedFilters(all: SavedNoteFilters): string {
 	return JSON.stringify(
-		all.map(({ id, name, filters: f }) => ({ id, name, pin: f.pin, ...(f.tag == null ? {} : { tag: f.tag }), content: f.content }))
+		all.map(({ id, name, filters: f }) => ({ id, name, ...(f.tag == null ? {} : { tag: f.tag }), content: f.content }))
 	);
 }
 
-const PINS: NotePin[] = ['Any', 'Pinned', 'Unpinned'];
 const CONTENTS = Object.keys(NOTE_CONTENT_LABELS) as NoteContent[];
 const oneOf = <T extends string>(choices: T[], v: unknown): T => choices.find((c) => c === v) ?? choices[0];
 
@@ -64,7 +62,6 @@ export function readSavedFilters(text: string | null | undefined): SavedNoteFilt
 		const o = v as Record<string, unknown>;
 		const filters: NoteFilters = {
 			...NO_NOTE_FILTERS,
-			pin: oneOf(PINS, o.pin),
 			tag: typeof o.tag === 'string' ? o.tag : null,
 			content: oneOf(CONTENTS, o.content)
 		};
@@ -76,7 +73,7 @@ export function readSavedFilters(text: string | null | undefined): SavedNoteFilt
 
 /** Whether [a] and [b] let the same notes through, whatever project is shown. */
 export function sameFilters(a: NoteFilters, b: NoteFilters): boolean {
-	return a.pin === b.pin && a.content === b.content && (a.tag == null ? b.tag == null : b.tag != null && same(a.tag, b.tag));
+	return a.content === b.content && (a.tag == null ? b.tag == null : b.tag != null && same(a.tag, b.tag));
 }
 
 /** Whether [f] has something to find here: a filter on a tag none of the [tags] has isn't shown. */
@@ -85,10 +82,8 @@ export function appliesHere(f: SavedNoteFilter, tags: string[]): boolean {
 	return tag == null || tag === NO_TAG || tags.some((t) => same(t, tag));
 }
 
-const PIN_NAMES: Record<NotePin, string> = { Any: '', Pinned: 'Pinned', Unpinned: 'Not pinned' };
-
-/** What a filter could be called, from what it lets through: "Notes · #shopping". */
+/** What a filter could be called, from what it lets through: "#shopping · With unchecked items". */
 export function suggestedName(f: NoteFilters): string {
 	const tag = f.tag == null ? '' : f.tag === NO_TAG ? 'No tags' : `#${f.tag}`;
-	return [PIN_NAMES[f.pin], tag, f.content === 'Any' ? '' : NOTE_CONTENT_LABELS[f.content]].filter(Boolean).join(' · ');
+	return [tag, f.content === 'Any' ? '' : NOTE_CONTENT_LABELS[f.content]].filter(Boolean).join(' · ');
 }
